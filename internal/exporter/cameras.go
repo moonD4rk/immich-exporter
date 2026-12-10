@@ -2,7 +2,10 @@ package exporter
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
+	"sync/atomic"
 
 	"github.com/prometheus/client_golang/prometheus"
 )
@@ -39,32 +42,37 @@ func (p *poller) collectCameras(ctx context.Context, s *snapshot) error {
 	}
 	s.cameras.lenses = set(float64(len(lenses)))
 
-	s.cameras.byMake = p.fanout(ctx, makes, "make", 0) // makes are low-cardinality: emit all
-	s.cameras.byModel = p.fanout(ctx, models, "model", p.cfg.TopN)
-	s.cameras.byLens = p.fanout(ctx, lenses, "lensModel", p.cfg.TopN)
-	return nil
+	c := &s.cameras
+	var errMake, errModel, errLens error
+	c.byMake, errMake = p.fanout(ctx, makes, "make", 0) // makes are low-cardinality: emit all
+	c.byModel, errModel = p.fanout(ctx, models, "model", p.cfg.TopN)
+	c.byLens, errLens = p.fanout(ctx, lenses, "lensModel", p.cfg.TopN)
+	return errors.Join(errMake, errModel, errLens)
 }
 
 // fanout counts assets per distinct value via search/statistics, with bounded
 // concurrency. If the value list exceeds fanoutLimit it is skipped (returns nil)
 // to bound API load. When n>0 only the top-n by count are kept, the rest folded
-// into an "other" bucket.
-func (p *poller) fanout(ctx context.Context, values []string, field string, n int) map[string]float64 {
+// into an "other" bucket. A count that fails leaves the breakdown short: what
+// came back is kept, and the error marks the collector failed so it is retried.
+func (p *poller) fanout(ctx context.Context, values []string, field string, n int) (map[string]float64, error) {
 	if len(values) == 0 {
-		return nil
+		return nil, nil
 	}
 	if len(values) > p.cfg.FanoutLimit {
 		slog.Warn("fanout skipped: too many distinct values", "field", field, "values", len(values), "limit", p.cfg.FanoutLimit)
-		return nil
+		return nil, nil
 	}
 	type kv struct {
 		k string
 		v float64
 	}
+	var lastErr atomic.Pointer[error]
 	counts := parallel(values, p.cfg.FanoutConcurrency, func(v string) (kv, bool) {
 		c, err := p.count(ctx, where(field, v))
 		if err != nil {
-			slog.Warn("fanout call failed", "field", field, "value", v, "err", err)
+			slog.Debug("fanout call failed", "field", field, "value", v, "err", err)
+			lastErr.Store(&err)
 			return kv{}, false
 		}
 		return kv{v, c}, true
@@ -73,7 +81,11 @@ func (p *poller) fanout(ctx context.Context, values []string, field string, n in
 	for _, e := range counts {
 		m[e.k] = e.v
 	}
-	return topNWithOther(m, n)
+	m = topNWithOther(m, n)
+	if err := lastErr.Load(); err != nil {
+		return m, fmt.Errorf("%s: %d of %d counts failed: %w", field, len(values)-len(counts), len(values), *err)
+	}
+	return m, nil
 }
 
 func emitCameras(ch chan<- prometheus.Metric, s *snapshot) {

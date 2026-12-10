@@ -1,9 +1,11 @@
 package exporter
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json/v2"
+	"io"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -816,6 +818,61 @@ func TestRefusedBreakdownIsNotRetried(t *testing.T) {
 	p.poll(context.Background())
 	if n := calls.Load(); n != 1 {
 		t.Errorf("/duplicates fetched %d times, want 1", n)
+	}
+}
+
+// A camera breakdown short of one count is a failure to retry, not a success: the makes that answered stay meanwhile.
+func TestCameraBreakdownShortOfACountIsRetried(t *testing.T) {
+	var sony atomic.Int32
+	mux := immichMux(true)
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/search/statistics" {
+			raw, _ := io.ReadAll(r.Body)
+			r.Body = io.NopCloser(bytes.NewReader(raw))
+			if bytes.Contains(raw, []byte(`"Sony"`)) && sony.Add(1) == 1 {
+				http.Error(w, `{"message":"boom"}`, http.StatusInternalServerError)
+				return
+			}
+		}
+		mux.ServeHTTP(w, r)
+	})
+	p, snap := testPoller(serve(t, h))
+	p.cfg.BreakdownInterval = time.Hour
+
+	p.poll(context.Background())
+	s := snap.Load()
+	if st := s.health.collectors["cameras"]; st.ok || st.refused {
+		t.Errorf("cameras with a lost count: %+v, want a failure that is not a refusal", st)
+	}
+	if _, counted := s.cameras.byMake["Sony"]; counted || s.cameras.byMake["Apple"] != 800 || s.cameras.byLens["24mm"] != 100 {
+		t.Errorf("byMake=%v byLens=%v, want Apple and the lens kept and Sony absent", s.cameras.byMake, s.cameras.byLens)
+	}
+	p.poll(context.Background())
+	s = snap.Load()
+	if !s.health.collectors["cameras"].ok || s.cameras.byMake["Sony"] != 200 {
+		t.Errorf("cameras not recovered by the retry: %+v, byMake=%v", s.health.collectors["cameras"], s.cameras.byMake)
+	}
+}
+
+// A key that may not search is refused every count, which is no blip to retry.
+func TestCameraBreakdownRefusedIsNotRetried(t *testing.T) {
+	var suggestions atomic.Int32
+	mux := immichMux(true)
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/search/suggestions" && r.URL.Query().Get("type") == "camera-make" {
+			suggestions.Add(1)
+		}
+		mux.ServeHTTP(w, r)
+	})
+	p, snap := testPoller(serve(t, refuse(h, http.StatusForbidden, "/search/statistics")))
+	p.cfg.BreakdownInterval = time.Hour
+	p.poll(context.Background())
+	p.poll(context.Background())
+	if st := snap.Load().health.collectors["cameras"]; st.ok || !st.refused {
+		t.Errorf("cameras refused every count: %+v, want a refusal", st)
+	}
+	if n := suggestions.Load(); n != 1 {
+		t.Errorf("camera makes listed %d times in two polls, want 1", n)
 	}
 }
 
