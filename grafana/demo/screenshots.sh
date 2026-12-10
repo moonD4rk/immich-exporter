@@ -69,7 +69,7 @@ for band in "${bands[@]}"; do
   for theme in dark light; do
     out=docs/images/dashboard-$name.webp
     [[ $theme == dark ]] || out=docs/images/dashboard-$name-$theme.webp
-    curl -sf -o "$tmp/$name.png" "$grafana/render/d/shot-$name/_?orgId=1&kiosk&theme=$theme&from=now-30d&to=now&width=$width&height=$(((end - first) * 38 + 200))&scale=$scale&timeout=120$controls"
+    curl -sf -o "$tmp/$name.png" "$grafana/render/d/shot-$name/_?orgId=1&kiosk=true&theme=$theme&from=now-30d&to=now&width=$width&height=$(((end - first) * 38 + 200))&scale=$scale&timeout=120$controls"
     bg=$(magick "$tmp/$name.png" -format '%[pixel:p{0,0}]' info:)
     magick "$tmp/$name.png" -gravity south -chop "0x$((64 * scale))" -fuzz 2% -trim +repage \
       -bordercolor "$bg" -border $((16 * scale)) -strip -quality 100 -define webp:lossless=true -define webp:method=6 "$out"
