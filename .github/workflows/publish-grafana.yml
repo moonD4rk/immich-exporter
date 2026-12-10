@@ -26,7 +26,7 @@ jobs:
     # Only main can use the environment that holds the token; a pull request gets none and so previews.
     environment: ${{ github.event_name != 'pull_request' && 'grafana-com' || '' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: moond4rk/publish-grafana@v1
         with:
           token: ${{ secrets.GRAFANA_COM_TOKEN }}
