@@ -1,7 +1,7 @@
 # Cross-compile natively on the build host (e.g. arm64) to the target arch.
 # Base images are pinned by digest so Dependabot (docker ecosystem) can bump them.
 # Go's tag names the patch release: Dependabot drops a new digest under a tag whose pull request was once closed.
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 WORKDIR /src
 # Modules stay in this layer (not a cache mount) so the registry/GHA layer cache
 # restores them across CI runs; the compile cache below only helps local rebuilds.
