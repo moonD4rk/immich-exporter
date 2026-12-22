@@ -137,6 +137,7 @@ A series is absent rather than zero while the exporter doesn't know its value: b
 | `immich_album_assets` | — | Total asset memberships across all albums (assets may repeat). |
 | `immich_albums_empty` | — | Number of albums containing no assets. |
 | `immich_albums_with_shared_link` | — | Number of albums exposing a public shared link. |
+| `immich_albums_pinned` | — | Number of pinned albums (Immich 4+). |
 | `immich_album_assets_max` | — | Asset count of the largest album. |
 | `immich_album_assets_avg` | — | Average asset count per album. |
 | `immich_album_top_assets` | `album_id`, `album` | Asset count of the top-N largest albums. |
@@ -169,10 +170,10 @@ A series is absent rather than zero while the exporter doesn't know its value: b
 
 ### Jobs
 
-| Metric                    | Labels           | Description                  |
-| ------------------------- | ---------------- | ---------------------------- |
-| `immich_job_queue`        | `queue`, `state` | Jobs in each queue by state. |
-| `immich_job_queue_paused` | `queue`          | 1 if a job queue is paused.  |
+| Metric | Labels | Description |
+| --- | --- | --- |
+| `immich_job_queue` | `queue`, `state` | Jobs in each queue by state. Before Immich 4, a job that threw an error counted as completed, not failed. |
+| `immich_job_queue_paused` | `queue` | 1 if a job queue is paused. |
 
 <!-- End of the generated section. -->
 
@@ -189,6 +190,6 @@ Before Immich 3.2 the search cannot leave out the hidden video half of each live
 Immich's built-in OpenTelemetry metrics complement these: they measure performance, where this exporter reports content. Enable them with `IMMICH_TELEMETRY_INCLUDE=all` and scrape **both** ports of the server container:
 
 - `8081` for the API: request latency and database query timings.
-- `8082` for the microservices worker: job throughput and failures (`immich_jobs_*_total`).
+- `8082` for the microservices worker: job throughput and failures (`immich_jobs_*_total`) and, from Immich 4, the jobs each queue has finished, failed ones included (`immich_queues_*_completed_total`).
 
 Scraping only `8081` misses every job metric.

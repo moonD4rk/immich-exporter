@@ -66,6 +66,7 @@ func fullSnapshot() *snapshot {
 	s.albums.sharedCount, s.albums.privateCount = 3, 5
 	s.albums.assetsTotal, s.albums.empty, s.albums.withSharedLink = 1200, 1, 2
 	s.albums.assetsMax, s.albums.assetsAvg, s.albums.ok = 500, 150, true
+	s.albums.pinned = set(2)
 	s.albums.top = []labeledVal{{"a1", "Trips", 500}, {"a2", "Family", 300}}
 	s.albums.sharedLinks.byType["ALBUM"], s.albums.sharedLinks.byType["INDIVIDUAL"] = 2, 1
 	s.albums.sharedLinks.expired, s.albums.sharedLinks.neverExpire = 1, 1

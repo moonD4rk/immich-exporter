@@ -19,6 +19,7 @@ type albumsSnap struct {
 	sharedCount, privateCount, assetsTotal, empty,
 	withSharedLink, assetsMax, assetsAvg float64
 	ok          bool // /albums succeeded
+	pinned      opt  // unknown before Immich 4
 	top         []labeledVal
 	sharedLinks sharedLinksSnap
 	partners    map[string]float64 // direction -> count
@@ -33,6 +34,7 @@ var (
 	dAlbumAssets     = groupAlbums.desc("album_assets", "Total asset memberships across all albums (assets may repeat).")
 	dAlbumsEmpty     = groupAlbums.desc("albums_empty", "Number of albums containing no assets.")
 	dAlbumsWithLink  = groupAlbums.desc("albums_with_shared_link", "Number of albums exposing a public shared link.")
+	dAlbumsPinned    = groupAlbums.desc("albums_pinned", "Number of pinned albums (Immich 4+).")
 	dAlbumMax        = groupAlbums.desc("album_assets_max", "Asset count of the largest album.")
 	dAlbumAvg        = groupAlbums.desc("album_assets_avg", "Average asset count per album.")
 	dTopAlbum        = groupAlbums.desc("album_top_assets", "Asset count of the top-N largest albums.", "album_id", "album")
@@ -51,6 +53,7 @@ func (p *poller) collectAlbums(ctx context.Context, s *snapshot) error {
 		Shared        bool    `json:"shared"`
 		AssetCount    float64 `json:"assetCount"`
 		HasSharedLink bool    `json:"hasSharedLink"`
+		IsPinned      *bool   `json:"isPinned"`
 	}
 	if err := p.c.Get(ctx, "/albums", &albums); err != nil {
 		return err
@@ -74,6 +77,9 @@ func (p *poller) collectAlbums(ctx context.Context, s *snapshot) error {
 		}
 		if a.HasSharedLink {
 			al.withSharedLink++
+		}
+		if a.IsPinned != nil {
+			al.pinned = set(al.pinned.v + boolf(*a.IsPinned))
 		}
 		vals = append(vals, labeledVal{id: a.ID, name: a.AlbumName, value: a.AssetCount})
 	}
@@ -152,6 +158,7 @@ func emitAlbums(ch chan<- prometheus.Metric, s *snapshot) {
 		emit(ch, dAlbumAssets, a.assetsTotal)
 		emit(ch, dAlbumsEmpty, a.empty)
 		emit(ch, dAlbumsWithLink, a.withSharedLink)
+		emitOpt(ch, dAlbumsPinned, a.pinned)
 		emit(ch, dAlbumMax, a.assetsMax)
 		emit(ch, dAlbumAvg, a.assetsAvg)
 	}

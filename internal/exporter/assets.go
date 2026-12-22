@@ -222,7 +222,7 @@ func searchFilter(version string) bool {
 	return ok && !semverGreater([3]int{3, 2, 0}, v)
 }
 
-// query is one asset count in both search dialects: Immich 4 drops the flat fields, and before 3.2 ignores the filter.
+// query is one asset count in both search dialects: the flat fields are deprecated, and before 3.2 the filter is ignored.
 type query struct {
 	flat   map[string]any
 	filter map[string]any

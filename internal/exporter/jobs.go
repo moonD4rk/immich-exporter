@@ -21,7 +21,7 @@ type jobsSnap struct {
 
 var (
 	// jobs
-	dJobQueue       = groupJobs.desc("job_queue", "Jobs in each queue by state.", "queue", "state")
+	dJobQueue       = groupJobs.desc("job_queue", "Jobs in each queue by state. Before Immich 4, a job that threw an error counted as completed, not failed.", "queue", "state")
 	dJobQueuePaused = groupJobs.desc("job_queue_paused", "1 if a job queue is paused.", "queue")
 )
 

@@ -9253,11 +9253,22 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
+              "expr": "max(immich_albums_pinned)",
+              "instant": true,
+              "legendFormat": "Pinned albums",
+              "range": false,
+              "refId": "D"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
               "expr": "max(immich_duplicate_sets)",
               "instant": true,
               "legendFormat": "Duplicate groups",
               "range": false,
-              "refId": "D"
+              "refId": "E"
             },
             {
               "datasource": {
@@ -9268,7 +9279,7 @@
               "instant": true,
               "legendFormat": "Duplicate assets",
               "range": false,
-              "refId": "E"
+              "refId": "F"
             },
             {
               "datasource": {
@@ -9279,7 +9290,7 @@
               "instant": true,
               "legendFormat": "Stacks",
               "range": false,
-              "refId": "F"
+              "refId": "G"
             },
             {
               "datasource": {
@@ -9290,7 +9301,7 @@
               "instant": true,
               "legendFormat": "Stacked assets",
               "range": false,
-              "refId": "G"
+              "refId": "H"
             },
             {
               "datasource": {
@@ -9301,7 +9312,7 @@
               "instant": true,
               "legendFormat": "External libraries",
               "range": false,
-              "refId": "H"
+              "refId": "I"
             },
             {
               "datasource": {
@@ -9312,7 +9323,7 @@
               "instant": true,
               "legendFormat": "External library assets",
               "range": false,
-              "refId": "I"
+              "refId": "J"
             },
             {
               "datasource": {
@@ -9323,7 +9334,7 @@
               "instant": true,
               "legendFormat": "External library size",
               "range": false,
-              "refId": "J"
+              "refId": "K"
             },
             {
               "datasource": {
@@ -9334,7 +9345,7 @@
               "instant": true,
               "legendFormat": "Workflows",
               "range": false,
-              "refId": "K"
+              "refId": "L"
             },
             {
               "datasource": {
@@ -9345,7 +9356,7 @@
               "instant": true,
               "legendFormat": "Plugins",
               "range": false,
-              "refId": "L"
+              "refId": "M"
             },
             {
               "datasource": {
@@ -9356,7 +9367,7 @@
               "instant": true,
               "legendFormat": "API keys",
               "range": false,
-              "refId": "M"
+              "refId": "N"
             },
             {
               "datasource": {
@@ -9367,7 +9378,7 @@
               "instant": true,
               "legendFormat": "Sessions",
               "range": false,
-              "refId": "N"
+              "refId": "O"
             },
             {
               "datasource": {
@@ -9378,7 +9389,7 @@
               "instant": true,
               "legendFormat": "Unread notifications",
               "range": false,
-              "refId": "O"
+              "refId": "P"
             }
           ],
           "fieldConfig": {
