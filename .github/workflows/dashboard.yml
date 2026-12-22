@@ -36,7 +36,9 @@ jobs:
         with:
           go-version-file: go.mod
       - name: check alert rules
-        run: docker compose run --rm --no-deps -v "$PWD/deploy/alerts.yml:/alerts.yml:ro" --entrypoint promtool prometheus check rules /alerts.yml
+        run: docker compose run --rm --no-deps -v "$PWD:/src:ro" --entrypoint promtool prometheus check rules /src/deploy/alerts.yml
+      - name: test alert rules
+        run: docker compose run --rm --no-deps -v "$PWD:/src:ro" --entrypoint promtool prometheus test rules /src/grafana/testdata/alerts.test.yml
       - name: start backends
         run: docker compose up -d --wait
       - name: compare dashboard and alert queries

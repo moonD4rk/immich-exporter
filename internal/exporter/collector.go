@@ -207,9 +207,9 @@ func emit(ch chan<- prometheus.Metric, d *prometheus.Desc, v float64, lv ...stri
 	ch <- m
 }
 
-func emitOpt(ch chan<- prometheus.Metric, d *prometheus.Desc, o opt) {
+func emitOpt(ch chan<- prometheus.Metric, d *prometheus.Desc, o opt, lv ...string) {
 	if o.ok {
-		emit(ch, d, o.v)
+		emit(ch, d, o.v, lv...)
 	}
 }
 

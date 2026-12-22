@@ -12,9 +12,9 @@ Immich's built-in telemetry measures how the server performs; this dashboard sho
 - **Cameras & lenses**: makes, models and lenses
 - **People**: named, unnamed and hidden people, top people and naming progress
 - **Albums & sharing**: albums, shared links and partner sharing
-- **Users & storage**: disk usage and storage per user
+- **Users & storage**: disk usage, and assets, storage and quota per user
 - **Jobs**: the processing pipeline, backlog over time and every queue
-- **Server & exporter**: version, refresh health, integrity checks, database backups, per-collector status, features and settings
+- **Server & exporter**: version, refresh health, per-collector status, integrity checks, database backups, FUTO backups, features and settings
 - **More**: library extras, file sizes and metadata coverage
 
 ## Setup
@@ -45,7 +45,7 @@ Immich's built-in telemetry measures how the server performs; this dashboard sho
 
 4. Import this dashboard and pick your Prometheus data source.
 
-[`deploy/alerts.yml`](https://github.com/moond4rk/immich-exporter/blob/main/deploy/alerts.yml) has alert rules for, among others, a failing job queue, a filling library volume, integrity-check findings and a stale database backup. Every panel query and alert rule is tested on Prometheus and VictoriaMetrics.
+[`deploy/alerts.yml`](https://github.com/moond4rk/immich-exporter/blob/main/deploy/alerts.yml) has alert rules for, among others, a failing job queue, a filling library volume, integrity-check findings and backups that failed, stopped or never ran. Every panel query and alert rule is tested on Prometheus and VictoriaMetrics.
 
 The screenshots show a synthetic demo library.
 

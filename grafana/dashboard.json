@@ -1267,7 +1267,7 @@
       "id": 13,
       "type": "stat",
       "title": "Library size",
-      "description": "Storage used by the library's originals and generated files.",
+      "description": "Size of every user's uploaded originals. External libraries, the trash and generated files such as thumbnails are not counted; Disk covers the whole volume.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1593,7 +1593,7 @@
       "id": 17,
       "type": "piechart",
       "title": "Storage by type",
-      "description": "Bytes used by photos versus videos.",
+      "description": "Size of the uploaded originals, photos versus videos, counted like Library size.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2191,7 +2191,7 @@
       "id": 22,
       "type": "timeseries",
       "title": "Library size",
-      "description": "Storage used by the library over time.",
+      "description": "Size of the uploaded originals over time, counted like the number at the top.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2296,7 +2296,7 @@
       "id": 24,
       "type": "stat",
       "title": "Geotagged assets",
-      "description": "Assets with GPS coordinates.",
+      "description": "The API key owner's assets with GPS coordinates.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2902,7 +2902,9 @@
           "id": "organize",
           "options": {
             "excludeByName": {
-              "Time": true
+              "Time": true,
+              "album_id": true,
+              "person_id": true
             },
             "indexByName": {
               "Value": 1,
@@ -3023,7 +3025,9 @@
           "id": "organize",
           "options": {
             "excludeByName": {
-              "Time": true
+              "Time": true,
+              "album_id": true,
+              "person_id": true
             },
             "indexByName": {
               "Value": 2,
@@ -3257,7 +3261,7 @@
           "id": 36,
           "type": "table",
           "title": "Top camera models",
-          "description": "Assets per camera model.",
+          "description": "Assets per camera model. Empty when the library has more of them than the exporter's FANOUT_LIMIT, 200 by default.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -3353,7 +3357,9 @@
               "id": "organize",
               "options": {
                 "excludeByName": {
-                  "Time": true
+                  "Time": true,
+                  "album_id": true,
+                  "person_id": true
                 },
                 "indexByName": {
                   "Value": 1,
@@ -3378,7 +3384,7 @@
           "id": 37,
           "type": "table",
           "title": "Top lenses",
-          "description": "Assets per lens.",
+          "description": "Assets per lens. Empty when the library has more of them than the exporter's FANOUT_LIMIT, 200 by default.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -3474,7 +3480,9 @@
               "id": "organize",
               "options": {
                 "excludeByName": {
-                  "Time": true
+                  "Time": true,
+                  "album_id": true,
+                  "person_id": true
                 },
                 "indexByName": {
                   "Value": 1,
@@ -3499,7 +3507,7 @@
           "id": 38,
           "type": "table",
           "title": "Camera makes",
-          "description": "Assets per camera make.",
+          "description": "Assets per camera make. Empty when the library has more of them than the exporter's FANOUT_LIMIT, 200 by default.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -3595,7 +3603,9 @@
               "id": "organize",
               "options": {
                 "excludeByName": {
-                  "Time": true
+                  "Time": true,
+                  "album_id": true,
+                  "person_id": true
                 },
                 "indexByName": {
                   "Value": 1,
@@ -4025,7 +4035,7 @@
           "id": 46,
           "type": "table",
           "title": "Top people",
-          "description": "People appearing in the most assets. Needs COLLECT_PEOPLE=true.",
+          "description": "Named people appearing in the most assets. Needs COLLECT_PEOPLE=true.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -4036,7 +4046,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "topk(15, max by (person) (immich_person_assets))",
+              "expr": "topk(15, max by (person_id, person) (immich_person_assets{person!=\"(unnamed)\"}))",
               "format": "table",
               "instant": true,
               "range": false,
@@ -4121,7 +4131,9 @@
               "id": "organize",
               "options": {
                 "excludeByName": {
-                  "Time": true
+                  "Time": true,
+                  "album_id": true,
+                  "person_id": true
                 },
                 "indexByName": {
                   "Value": 1,
@@ -4696,7 +4708,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "topk(10, max by (album) (immich_album_top_assets))",
+              "expr": "topk(10, max by (album_id, album) (immich_album_top_assets))",
               "format": "table",
               "instant": true,
               "range": false,
@@ -4781,7 +4793,9 @@
               "id": "organize",
               "options": {
                 "excludeByName": {
-                  "Time": true
+                  "Time": true,
+                  "album_id": true,
+                  "person_id": true
                 },
                 "indexByName": {
                   "Value": 1,
@@ -4852,7 +4866,7 @@
               },
               "expr": "max(immich_shared_links_password_protected)",
               "instant": true,
-              "legendFormat": "Password protected",
+              "legendFormat": "With a password",
               "range": false,
               "refId": "D"
             },
@@ -5366,7 +5380,7 @@
           "id": 62,
           "type": "table",
           "title": "Users",
-          "description": "Assets and storage per user, how their storage grew over the selected range, and their favorites, archive, trash and locked folder.",
+          "description": "Assets and storage per user, how their storage grew over the selected range, how much of their quota is used, and their favorites, archive, trash and locked folder. Storage is the size of the uploaded originals; the quota also counts the trash.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -5377,7 +5391,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "max by (user) (immich_user_photos)",
+              "expr": "max by (user_id, user) (immich_user_photos)",
               "format": "table",
               "instant": true,
               "range": false,
@@ -5388,7 +5402,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "max by (user) (immich_user_videos)",
+              "expr": "max by (user_id, user) (immich_user_videos)",
               "format": "table",
               "instant": true,
               "range": false,
@@ -5399,7 +5413,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "max by (user) (immich_user_usage_bytes)",
+              "expr": "max by (user_id, user) (immich_user_usage_bytes)",
               "format": "table",
               "instant": true,
               "range": false,
@@ -5410,7 +5424,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "max by (user) (immich_user_quota_unlimited)",
+              "expr": "clamp_max(max by (user_id, user) (immich_user_quota_usage_bytes) / clamp_min(max by (user_id, user) (immich_user_quota_bytes), 1), 1) or -1 * (max by (user_id, user) (immich_user_quota_unlimited) == 1)",
               "format": "table",
               "instant": true,
               "range": false,
@@ -5421,7 +5435,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "max by (user) (immich_user_assets_favorite)",
+              "expr": "max by (user_id, user) (immich_user_assets_favorite)",
               "format": "table",
               "instant": true,
               "range": false,
@@ -5432,7 +5446,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "max by (user) (immich_user_assets_archived)",
+              "expr": "max by (user_id, user) (immich_user_assets_archived)",
               "format": "table",
               "instant": true,
               "range": false,
@@ -5443,7 +5457,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "max by (user) (immich_user_assets_trashed)",
+              "expr": "max by (user_id, user) (immich_user_assets_trashed)",
               "format": "table",
               "instant": true,
               "range": false,
@@ -5454,7 +5468,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "max by (user) (immich_user_assets_locked)",
+              "expr": "max by (user_id, user) (immich_user_assets_locked)",
               "format": "table",
               "instant": true,
               "range": false,
@@ -5465,7 +5479,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "max by (user) (immich_user_usage_bytes)",
+              "expr": "max by (user_id, user) (immich_user_usage_bytes)",
               "instant": false,
               "legendFormat": "{{user}}",
               "range": true,
@@ -5583,28 +5597,63 @@
               {
                 "matcher": {
                   "id": "byName",
-                  "options": "Quota"
+                  "options": "Quota used"
                 },
                 "properties": [
+                  {
+                    "id": "unit",
+                    "value": "percentunit"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  },
                   {
                     "id": "mappings",
                     "value": [
                       {
                         "options": {
-                          "0": {
+                          "-1": {
                             "color": "text",
                             "index": 0,
-                            "text": "Limited"
-                          },
-                          "1": {
-                            "color": "text",
-                            "index": 1,
                             "text": "Unlimited"
                           }
                         },
                         "type": "value"
                       }
                     ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "thresholds"
+                    }
+                  },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "text",
+                          "value": null
+                        },
+                        {
+                          "color": "orange",
+                          "value": 0.9
+                        },
+                        {
+                          "color": "red",
+                          "value": 1
+                        }
+                      ]
+                    }
                   },
                   {
                     "id": "custom.width",
@@ -5702,7 +5751,8 @@
               "id": "organize",
               "options": {
                 "excludeByName": {
-                  "Time": true
+                  "Time": true,
+                  "user_id": true
                 },
                 "indexByName": {
                   "Trend #I": 4,
@@ -5721,7 +5771,7 @@
                   "Value #A": "Photos",
                   "Value #B": "Videos",
                   "Value #C": "Storage",
-                  "Value #D": "Quota",
+                  "Value #D": "Quota used",
                   "Value #E": "Favorites",
                   "Value #F": "Archived",
                   "Value #G": "In trash",
@@ -8168,8 +8218,8 @@
           },
           "transparent": false,
           "gridPos": {
-            "h": 7,
-            "w": 12,
+            "h": 8,
+            "w": 8,
             "x": 0,
             "y": 61
           }
@@ -8262,14 +8312,198 @@
           },
           "transparent": false,
           "gridPos": {
-            "h": 7,
-            "w": 12,
-            "x": 12,
+            "h": 8,
+            "w": 8,
+            "x": 8,
             "y": 61
           }
         },
         {
           "id": 73,
+          "type": "table",
+          "title": "Collectors",
+          "description": "Each exporter collector's latest run: whether it got its data, and how long it took. A failing collector usually means the API key lacks that permission or the Immich version lacks the endpoint; the exporter log names which.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max by (collector) (immich_exporter_collector_success)",
+              "format": "table",
+              "instant": true,
+              "range": false,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max by (collector) (immich_exporter_collector_duration_seconds)",
+              "format": "table",
+              "instant": true,
+              "range": false,
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "blue",
+                "mode": "fixed"
+              },
+              "custom": {
+                "align": "auto",
+                "cellOptions": {
+                  "type": "auto"
+                },
+                "filterable": false,
+                "inspect": false
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "blue",
+                    "value": null
+                  }
+                ]
+              },
+              "unit": "short"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Status"
+                },
+                "properties": [
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "options": {
+                          "0": {
+                            "color": "red",
+                            "index": 0,
+                            "text": "Failing"
+                          },
+                          "1": {
+                            "color": "green",
+                            "index": 1,
+                            "text": "OK"
+                          }
+                        },
+                        "type": "value"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 90
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Duration"
+                },
+                "properties": [
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "mode": "basic",
+                      "type": "gauge",
+                      "valueDisplayMode": "text"
+                    }
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "blue",
+                      "mode": "fixed"
+                    }
+                  },
+                  {
+                    "id": "custom.minWidth",
+                    "value": 150
+                  },
+                  {
+                    "id": "unit",
+                    "value": "s"
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "cellHeight": "sm",
+            "footer": {
+              "countRows": false,
+              "fields": "",
+              "reducer": [
+                "sum"
+              ],
+              "show": false
+            },
+            "showHeader": true,
+            "sortBy": [
+              {
+                "desc": false,
+                "displayName": "Status"
+              },
+              {
+                "desc": true,
+                "displayName": "Duration"
+              }
+            ]
+          },
+          "transformations": [
+            {
+              "id": "merge",
+              "options": {}
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "indexByName": {
+                  "Value #A": 1,
+                  "Value #B": 2,
+                  "collector": 0
+                },
+                "renameByName": {
+                  "Value #A": "Status",
+                  "Value #B": "Duration",
+                  "collector": "Collector"
+                }
+              }
+            }
+          ],
+          "transparent": false,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 61
+          }
+        },
+        {
+          "id": 74,
           "type": "bargauge",
           "title": "Integrity checks",
           "description": "Files Immich's integrity checks flagged on their latest run: originals missing on disk, files in the library folders Immich doesn't track, and originals whose checksum changed.",
@@ -8444,13 +8678,13 @@
           "transparent": false,
           "gridPos": {
             "h": 8,
-            "w": 6,
+            "w": 8,
             "x": 0,
-            "y": 68
+            "y": 69
           }
         },
         {
-          "id": 74,
+          "id": 75,
           "type": "stat",
           "title": "Database backups",
           "description": "Database backups in Immich's backups folder, and the age and size of the newest. Immich writes one every night unless its backup job is disabled; the age turns orange after 26 hours.",
@@ -8614,16 +8848,16 @@
           "transparent": false,
           "gridPos": {
             "h": 8,
-            "w": 6,
-            "x": 6,
-            "y": 68
+            "w": 8,
+            "x": 8,
+            "y": 69
           }
         },
         {
-          "id": 75,
+          "id": 76,
           "type": "table",
-          "title": "Collectors",
-          "description": "Each exporter collector's latest run: whether it got its data, and how long it took. A failing collector usually means the API key lacks that permission or the Immich version lacks the endpoint; the exporter log names which.",
+          "title": "FUTO backups",
+          "description": "Backups set up in Immich's FUTO Backups (Immich 4+): how the latest run ended, how long ago, and the size of the repository. The age turns orange after 8 days, which leaves room for a weekly schedule.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -8634,7 +8868,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "max by (collector) (immich_exporter_collector_success)",
+              "expr": "max by (backup_id, backup, status) (immich_futo_backup_last_status) == 1",
               "format": "table",
               "instant": true,
               "range": false,
@@ -8645,11 +8879,22 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "max by (collector) (immich_exporter_collector_duration_seconds)",
+              "expr": "time() - max by (backup_id, backup) (immich_futo_backup_last_timestamp_seconds)",
               "format": "table",
               "instant": true,
               "range": false,
               "refId": "B"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max by (backup_id, backup) (immich_futo_backup_size_bytes)",
+              "format": "table",
+              "instant": true,
+              "range": false,
+              "refId": "C"
             }
           ],
           "fieldConfig": {
@@ -8666,6 +8911,7 @@
                 "filterable": false,
                 "inspect": false
               },
+              "noValue": "No backup set up",
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
@@ -8681,29 +8927,9 @@
               {
                 "matcher": {
                   "id": "byName",
-                  "options": "Status"
+                  "options": "Last run"
                 },
                 "properties": [
-                  {
-                    "id": "mappings",
-                    "value": [
-                      {
-                        "options": {
-                          "0": {
-                            "color": "red",
-                            "index": 0,
-                            "text": "Failing"
-                          },
-                          "1": {
-                            "color": "green",
-                            "index": 1,
-                            "text": "OK"
-                          }
-                        },
-                        "type": "value"
-                      }
-                    ]
-                  },
                   {
                     "id": "custom.cellOptions",
                     "value": {
@@ -8712,42 +8938,119 @@
                   },
                   {
                     "id": "custom.width",
-                    "value": 90
+                    "value": 100
+                  },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "options": {
+                          "cancelled": {
+                            "color": "orange",
+                            "index": 3,
+                            "text": "Canceled"
+                          },
+                          "complete": {
+                            "color": "green",
+                            "index": 0,
+                            "text": "Complete"
+                          },
+                          "failed": {
+                            "color": "red",
+                            "index": 2,
+                            "text": "Failed"
+                          },
+                          "incomplete": {
+                            "color": "orange",
+                            "index": 4,
+                            "text": "Incomplete"
+                          },
+                          "never": {
+                            "color": "orange",
+                            "index": 5,
+                            "text": "Never"
+                          },
+                          "warn": {
+                            "color": "orange",
+                            "index": 1,
+                            "text": "Warnings"
+                          }
+                        },
+                        "type": "value"
+                      }
+                    ]
                   }
                 ]
               },
               {
                 "matcher": {
                   "id": "byName",
-                  "options": "Duration"
+                  "options": "Age"
                 },
                 "properties": [
                   {
+                    "id": "unit",
+                    "value": "dtdurations"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  },
+                  {
+                    "id": "noValue",
+                    "value": "–"
+                  },
+                  {
                     "id": "custom.cellOptions",
                     "value": {
-                      "mode": "basic",
-                      "type": "gauge",
-                      "valueDisplayMode": "text"
+                      "type": "color-text"
                     }
                   },
                   {
                     "id": "color",
                     "value": {
-                      "fixedColor": "blue",
-                      "mode": "fixed"
+                      "mode": "thresholds"
                     }
                   },
                   {
-                    "id": "custom.minWidth",
-                    "value": 150
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "text",
+                          "value": null
+                        },
+                        {
+                          "color": "orange",
+                          "value": 691200
+                        }
+                      ]
+                    }
                   },
+                  {
+                    "id": "custom.width",
+                    "value": 100
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Size"
+                },
+                "properties": [
                   {
                     "id": "unit",
-                    "value": "s"
+                    "value": "bytes"
                   },
                   {
-                    "id": "decimals",
-                    "value": 2
+                    "id": "noValue",
+                    "value": "–"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 100
                   }
                 ]
               }
@@ -8763,13 +9066,7 @@
               ],
               "show": false
             },
-            "showHeader": true,
-            "sortBy": [
-              {
-                "desc": true,
-                "displayName": "Duration"
-              }
-            ]
+            "showHeader": true
           },
           "transformations": [
             {
@@ -8780,17 +9077,21 @@
               "id": "organize",
               "options": {
                 "excludeByName": {
-                  "Time": true
+                  "Time": true,
+                  "Value #A": true,
+                  "backup_id": true
                 },
                 "indexByName": {
-                  "Value #A": 1,
                   "Value #B": 2,
-                  "collector": 0
+                  "Value #C": 3,
+                  "backup": 0,
+                  "status": 1
                 },
                 "renameByName": {
-                  "Value #A": "Status",
-                  "Value #B": "Duration",
-                  "collector": "Collector"
+                  "Value #B": "Age",
+                  "Value #C": "Size",
+                  "backup": "Backup",
+                  "status": "Last run"
                 }
               }
             }
@@ -8798,16 +9099,16 @@
           "transparent": false,
           "gridPos": {
             "h": 8,
-            "w": 12,
-            "x": 12,
-            "y": 68
+            "w": 8,
+            "x": 16,
+            "y": 69
           }
         },
         {
-          "id": 76,
+          "id": 77,
           "type": "stat",
           "title": "Features",
-          "description": "Server features enabled in Immich.",
+          "description": "Server features enabled in Immich. FUTO Backups is always on from Immich 4; the FUTO backups panel shows whether any backup is set up.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -8895,6 +9196,13 @@
                 "regex": "^(.*)_(.*)$",
                 "renamePattern": "$1 $2"
               }
+            },
+            {
+              "id": "renameByRegex",
+              "options": {
+                "regex": "^backups$",
+                "renamePattern": "FUTO Backups"
+              }
             }
           ],
           "transparent": false,
@@ -8902,11 +9210,11 @@
             "h": 10,
             "w": 12,
             "x": 0,
-            "y": 76
+            "y": 77
           }
         },
         {
-          "id": 77,
+          "id": 78,
           "type": "stat",
           "title": "Settings",
           "description": "Server settings that shape retention and face grouping, maintenance mode, how long the running version has been up, and the age of Immich's last check for new releases (orange after a week, when the update status is withheld as stale).",
@@ -9188,13 +9496,13 @@
             "h": 10,
             "w": 12,
             "x": 12,
-            "y": 76
+            "y": 77
           }
         }
       ]
     },
     {
-      "id": 78,
+      "id": 79,
       "type": "row",
       "title": "More",
       "collapsed": true,
@@ -9206,7 +9514,7 @@
       },
       "panels": [
         {
-          "id": 79,
+          "id": 80,
           "type": "stat",
           "title": "Library extras",
           "description": "Remaining library counters.",
@@ -9319,7 +9627,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "sum(max by (library) (immich_library_assets))",
+              "expr": "sum(max by (library_id) (immich_library_assets))",
               "instant": true,
               "legendFormat": "External library assets",
               "range": false,
@@ -9330,7 +9638,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "sum(max by (library) (immich_library_usage_bytes))",
+              "expr": "sum(max by (library_id) (immich_library_usage_bytes))",
               "instant": true,
               "legendFormat": "External library size",
               "range": false,
@@ -9454,7 +9762,7 @@
           }
         },
         {
-          "id": 80,
+          "id": 81,
           "type": "bargauge",
           "title": "File sizes",
           "description": "The API key owner's visible assets (timeline and archive) by the size of their original file (Immich 3.2+).",
@@ -9588,7 +9896,7 @@
           }
         },
         {
-          "id": 81,
+          "id": 82,
           "type": "gauge",
           "title": "Metadata",
           "description": "Share of the API key owner's visible assets whose EXIF names a camera, and share showing at least one recognized person (Immich 3.2+).",

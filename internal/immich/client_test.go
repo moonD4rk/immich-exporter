@@ -1,12 +1,15 @@
 package immich
 
 import (
+	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -121,5 +124,89 @@ func TestEachVisitsEveryElement(t *testing.T) {
 	}
 	if _, err := visit("/refused"); !StatusIs(err, http.StatusForbidden) {
 		t.Errorf("err = %v, want the 403", err)
+	}
+}
+
+func TestCheckRedirect(t *testing.T) {
+	cases := []struct {
+		name, method, from, to, as string
+		followed                   bool
+	}{
+		{"http to https", "GET", "http://photos.test/api/tags", "https://photos.test/api/tags", "GET", true},
+		{"another port", "GET", "http://photos.test:2283/api/tags", "https://photos.test/api/tags", "GET", true},
+		{"host in another case", "GET", "https://photos.test/api/tags", "https://Photos.test/api/tags/", "GET", true},
+		{"a POST kept as one", "POST", "http://photos.test/api/search/statistics", "https://photos.test/api/search/statistics", "POST", true},
+		{"a POST turned into a GET", "POST", "http://photos.test/api/search/statistics", "https://photos.test/api/search/statistics", "GET", false},
+		{"another host", "GET", "https://photos.test/api/tags", "https://login.test/?next=tags", "GET", false},
+		{"a subdomain", "GET", "https://photos.test/api/tags", "https://www.photos.test/api/tags", "GET", false},
+		{"https to http", "GET", "https://photos.test/api/tags", "http://photos.test/api/tags", "GET", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			first := httptest.NewRequestWithContext(t.Context(), c.method, c.from, http.NoBody)
+			next := httptest.NewRequestWithContext(t.Context(), c.as, c.to, http.NoBody)
+			if err := checkRedirect(next, []*http.Request{first}); (err == nil) != c.followed {
+				t.Errorf("checkRedirect = %v, want followed=%v", err, c.followed)
+			}
+			loop := make([]*http.Request, 10)
+			for i := range loop {
+				loop[i] = first
+			}
+			if checkRedirect(next, loop) == nil {
+				t.Error("the tenth redirect was followed")
+			}
+		})
+	}
+}
+
+// Go resends x-api-key wherever a redirect points, which would hand the key to a login page or a parked domain.
+func TestClientKeepsTheKeyFromAnotherHost(t *testing.T) {
+	var elsewhere atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != "photos.test" {
+			elsewhere.Add(1)
+			return
+		}
+		http.Redirect(w, r, "http://login.test/", http.StatusFound)
+	}))
+	defer srv.Close()
+	hc := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, srv.Listener.Addr().String())
+	}}}
+
+	err := New("http://photos.test/api", "secret", "", hc).Get(t.Context(), "/tags", nil)
+	if err == nil || !strings.Contains(err.Error(), "http://login.test") {
+		t.Errorf("err = %v, want it to name where the redirect points", err)
+	}
+	if n := elsewhere.Load(); n != 0 {
+		t.Errorf("%d requests reached the other host", n)
+	}
+	if hc.CheckRedirect != nil {
+		t.Error("New changed the caller's client")
+	}
+}
+
+func TestClientExplainsAnUnreadableAnswer(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/tags" {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = fmt.Fprint(w, "<!doctype html><html></html>")
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, `{"total": "many"}`)
+	}))
+	defer srv.Close()
+	c := New(srv.URL, "k", "", srv.Client())
+
+	var tags []struct{}
+	list := Each(t.Context(), c, "/tags", func(struct{}) {})
+	for _, err := range []error{c.Get(t.Context(), "/tags", &tags), list} {
+		if err == nil || !strings.Contains(err.Error(), "GET /tags") || !strings.Contains(err.Error(), "/api?") {
+			t.Errorf("err = %v, want the path and a hint at the base URL", err)
+		}
+	}
+	if _, err := c.StatTotal(t.Context(), nil); err == nil || !strings.Contains(err.Error(), "POST /search/statistics") {
+		t.Errorf("err = %v, want it to name the call", err)
 	}
 }

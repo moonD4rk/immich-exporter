@@ -1,8 +1,9 @@
 # Alerting rules for immich-exporter. Load them with rule_files in Prometheus (as deploy/prometheus.yml does),
 # with vmalert -rule, or as the spec.groups of a PrometheusRule under the Prometheus Operator.
-# CI runs promtool on this file and evaluates every expression on Prometheus and VictoriaMetrics.
+# CI runs promtool on this file, unit-tests every rule and evaluates every expression on Prometheus and VictoriaMetrics.
 # Aggregations are by queue only, like the dashboard, so a restart that changes the exporter's
 # instance label doesn't split a series in two.
+# One cause raises one alert: while Immich is down or a poll fails, the rules about its consequences stay quiet.
 groups:
   - name: immich-exporter
     rules:
@@ -16,32 +17,34 @@ groups:
           description: Prometheus has no immich_exporter_build_info series, so the exporter is down or nothing scrapes it.
 
       - alert: ImmichExporterPollFailing
-        expr: immich_exporter_up == 0
+        expr: immich_exporter_up == 0 and immich_up == 1
         for: 15m
         labels:
           severity: warning
         annotations:
           summary: immich-exporter cannot poll Immich
           description: >-
-            Polls of the Immich API on {{ $labels.instance }} have failed for 15 minutes.
+            Immich answers, but polls of its API on {{ $labels.instance }} have failed for 15 minutes.
             immich_exporter_collector_success and the exporter log name the failing collector.
 
       - alert: ImmichExporterStale
-        expr: time() - immich_exporter_last_success_timestamp_seconds > 1800
+        expr: time() - immich_exporter_last_success_timestamp_seconds > 1800 and immich_exporter_up == 1
         for: 5m
         labels:
           severity: warning
         annotations:
           summary: immich-exporter's data is over 30 minutes old
           description: >-
-            The last successful poll on {{ $labels.instance }} was {{ $value | humanizeDuration }} ago.
-            Raise the threshold if you poll less often than every few minutes.
+            The last poll on {{ $labels.instance }} succeeded, but that was {{ $value | humanizeDuration }} ago and
+            none has finished since, so the exporter hangs. Raise the threshold if you poll less often than every
+            few minutes.
 
       - alert: ImmichExporterCollectorFailing
         # Only a collector that worked within the past week: one the API key may not use reports 0 from the start.
         expr: >-
           max by (collector) (immich_exporter_collector_success) == 0
           and max by (collector) (max_over_time(immich_exporter_collector_success[7d])) == 1
+          and on () max(immich_exporter_up) == 1
         for: 1h
         labels:
           severity: warning
@@ -53,7 +56,8 @@ groups:
             The alert ends by itself after a week without a success.
 
       - alert: ImmichDown
-        expr: immich_up == 0
+        # Before version 4, Immich in maintenance mode answers its ping with an error; ImmichMaintenanceMode covers that.
+        expr: immich_up == 0 unless immich_server_maintenance_mode == 1
         for: 5m
         labels:
           severity: critical
@@ -143,6 +147,17 @@ groups:
           summary: Immich's integrity checks flagged {{ $value }} files ({{ $labels.type }})
           description: Originals are missing on disk or no longer match their checksum; Immich lists them under Administration > Maintenance.
 
+      - alert: ImmichDatabaseBackupMissing
+        expr: immich_database_backups == 0
+        for: 26h
+        labels:
+          severity: warning
+        annotations:
+          summary: Immich has no database backup
+          description: >-
+            Immich writes a database backup every night by default, but its backups folder has been empty for over a day.
+            Check the backup job and the folder's mount. Drop this rule if you turned Immich's database backups off on purpose.
+
       - alert: ImmichDatabaseBackupStale
         expr: time() - immich_database_backup_last_timestamp_seconds > 26 * 3600
         for: 1h
@@ -152,7 +167,8 @@ groups:
           summary: Immich's newest database backup is over a day old
           description: >-
             Immich writes a database backup every night by default, and the newest is {{ $value | humanizeDuration }} old.
-            Ignore this if you turned Immich's database backups off on purpose.
+            Raise the threshold if you leave them to FUTO Backups, which writes one before each of its runs, and drop
+            this rule if you turned them off on purpose.
 
       - alert: ImmichDatabaseBackupShrank
         expr: immich_database_backup_last_size_bytes < 0.5 * immich_database_backups_size_bytes / immich_database_backups
@@ -163,14 +179,46 @@ groups:
           summary: Immich's newest database backup is under half the average size
           description: A much smaller dump than usual can mean the backup was cut short; check that it restores.
 
+      - alert: ImmichFutoBackupFailed
+        # A negative match, so an outcome Immich adds later counts as a problem too.
+        expr: immich_futo_backup_last_status{status!~"complete|cancelled|never"} == 1
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "The latest run of the FUTO backup {{ $labels.backup }} ended as {{ $labels.status }}"
+          description: The backup may lack files until a run completes; Immich shows the log of each run under Administration > Backups.
+
+      - alert: ImmichFutoBackupStale
+        expr: time() - immich_futo_backup_last_timestamp_seconds > 8 * 24 * 3600
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "The FUTO backup {{ $labels.backup }} has not run for over a week"
+          description: >-
+            Its latest run ended {{ $value | humanizeDuration }} ago; check that its schedule isn't paused.
+            Raise the threshold if you back up less often than weekly.
+
+      - alert: ImmichFutoBackupNeverRan
+        expr: immich_futo_backup_last_status{status="never"} == 1
+        for: 8d
+        labels:
+          severity: warning
+        annotations:
+          summary: "The FUTO backup {{ $labels.backup }} has never run"
+          description: It was set up over a week ago and has backed up nothing yet; check that it has a schedule.
+
       - alert: ImmichUserQuotaNearlyFull
-        expr: immich_user_usage_bytes / immich_user_quota_bytes > 0.9
+        expr: immich_user_quota_usage_bytes / (immich_user_quota_bytes > 0) > 0.9
         for: 1h
         labels:
           severity: warning
         annotations:
           summary: "{{ $labels.user }} has used over 90% of their storage quota"
-          description: Uploads fail once the quota is full; raise it under Administration > Users.
+          description: >-
+            Uploads fail once the quota is full. The trash counts too, so emptying it helps; an admin can raise the
+            quota under Administration > Users.
 
       - alert: ImmichUpdateAvailable
         expr: immich_server_update_available == 1

@@ -60,6 +60,9 @@ func (p *poller) collectAlbums(ctx context.Context, s *snapshot) error {
 	}
 	al := &s.albums
 	al.ok = true
+	if atLeast(p.version, 4, 0) {
+		al.pinned = set(0) // a library without albums has none to say so
+	}
 	var sum, maxCount float64
 	vals := make([]labeledVal, 0, len(albums))
 	for _, a := range albums {

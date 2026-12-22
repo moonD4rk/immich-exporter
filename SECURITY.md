@@ -10,7 +10,7 @@ Use GitHub's private vulnerability reporting: [**Report a vulnerability**](https
 
 `immich-exporter` is a read-only exporter, but a few things are worth knowing:
 
-- **The API token is a secret.** It is read only from the `IMMICH_API_TOKEN` environment variable and is never logged or exposed on `/metrics`. Prefer an API key scoped to just the read permissions you need.
+- **The API token is a secret.** It comes from the `IMMICH_API_TOKEN` environment variable, a token file or the YAML file, never from a flag, and is never logged or exposed on `/metrics`. The exporter sends it only to the host you configured: it refuses a redirect to another host, or from HTTPS to HTTP. Prefer an API key scoped to just the read permissions you need.
 - **`/metrics` is unauthenticated and contains library metadata** — user names, people names, album names and geographic centroids. Do not expose the exporter directly to the public internet; scrape it over a private network or place it behind your monitoring stack's auth/proxy.
 - **The exporter never writes to Immich.** It issues read requests only (`GET`, and `POST /search/statistics`, which is a read-only count query).
 

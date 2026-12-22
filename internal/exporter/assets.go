@@ -31,8 +31,8 @@ type assetsSnap struct {
 var (
 	// assets
 	dAssets       = groupAssets.desc("assets", "Number of assets by type: every user's with an admin key, the key owner's otherwise.", "type")
-	dAssetStorage = groupAssets.desc("assets_storage_bytes", "Storage used by assets by type, in bytes (admin).", "type")
-	dServerUsage  = groupAssets.desc("server_usage_bytes", "Total bytes used by all original assets server-wide (admin).")
+	dAssetStorage = groupAssets.desc("assets_storage_bytes", "Size of every user's uploaded originals by type, in bytes: like server_usage_bytes, without external libraries, the trash and generated files (admin).", "type")
+	dServerUsage  = groupAssets.desc("server_usage_bytes", "Size of every user's uploaded originals, in bytes. External libraries, the trash and generated files such as thumbnails and transcoded videos are not counted (admin).")
 	dAssetsByYear = groupAssets.desc("assets_by_year", "Assets in the timeline by the year they were taken.", "year")
 	dAssetsByRate = groupAssets.desc("assets_by_rating", "Assets by star rating (1-5, or 'unrated').", "rating")
 	dVisible      = groupAssets.desc("assets_visible", "Assets in the API key owner's timeline and archive, which leaves out the trash and hidden and locked assets. The counts that come from Immich's search are counted among these.")
@@ -69,7 +69,7 @@ type serverStats struct {
 }
 
 func (p *poller) collectAssets(ctx context.Context, s *snapshot) error {
-	if s.health.keyIsAdmin.v == 1 {
+	if p.admin {
 		handled, err := p.collectServerStats(ctx, s)
 		if err != nil {
 			return err
@@ -217,10 +217,7 @@ func (p *poller) collectYears(ctx context.Context, s *snapshot) error {
 
 // searchFilter reports whether the server reads StatisticsSearchDto.filter
 // (Immich 3.2+). An older one strips the unknown field and counts every asset.
-func searchFilter(version string) bool {
-	v, _, ok := parseSemver(version)
-	return ok && !semverGreater([3]int{3, 2, 0}, v)
-}
+func searchFilter(version string) bool { return atLeast(version, 3, 2) }
 
 // query is one asset count in both search dialects: the flat fields are deprecated, and before 3.2 the filter is ignored.
 type query struct {

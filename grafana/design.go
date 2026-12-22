@@ -168,12 +168,11 @@ func steps(base string, levels ...level) obj {
 	return obj{"mode": "absolute", "steps": s}
 }
 
-type mapping struct {
-	value       int
-	text, color string
-}
+type mapping struct{ value, text, color string }
 
-func when(value int, txt, color string) mapping {
+func when(value int, txt, color string) mapping { return whenText(strconv.Itoa(value), txt, color) }
+
+func whenText(value, txt, color string) mapping {
 	return mapping{value: value, text: txt, color: color}
 }
 
@@ -184,7 +183,7 @@ func valueMappings(ms ...mapping) []obj {
 		if m.color != "" {
 			o["color"] = m.color
 		}
-		options[strconv.Itoa(m.value)] = o
+		options[m.value] = o
 	}
 	return []obj{{"type": "value", "options": options}}
 }
@@ -346,8 +345,22 @@ func table(title, desc string, targets ...target) *panel {
 	return p
 }
 
-func (p *panel) sortBy(column string) *panel {
-	return p.opt("sortBy", []obj{{"displayName": column, "desc": true}})
+type order struct {
+	column string
+	desc   bool
+}
+
+func ascending(column string) order { return order{column: column} }
+
+func descending(column string) order { return order{column: column, desc: true} }
+
+// sortBy orders a table's rows by the first column given, and rows equal in it by the next.
+func (p *panel) sortBy(orders ...order) *panel {
+	by := make([]obj, 0, len(orders))
+	for _, o := range orders {
+		by = append(by, obj{"displayName": o.column, "desc": o.desc})
+	}
+	return p.opt("sortBy", by)
 }
 
 // barCell draws a column as inline bars, so long names truncate while values stay legible.
@@ -389,14 +402,15 @@ func organizeColumns(exclude []string, columns []column, index obj) obj {
 	return obj{"id": "organize", "options": obj{"excludeByName": excluded, "renameByName": renamed, "indexByName": index}}
 }
 
-// ranking is a top-N list: label columns, then the value as inline bars, largest first.
+// ranking is a top-N list: label columns, then the value as inline bars, largest first. An id label keeps two
+// entries of the same name apart and stays hidden.
 func ranking(title, desc, expr string, labels ...column) *panel {
 	const value = "Assets"
 	columns := append(slices.Clone(labels), col("Value", value))
 	return table(title, desc, frame(expr)).
-		transform(organize([]string{"Time"}, columns...)).
+		transform(organize([]string{"Time", "album_id", "person_id"}, columns...)).
 		override(value, barCell("")...).
-		sortBy(value)
+		sortBy(descending(value))
 }
 
 // assetTypes names and colors Immich's asset types the same way on every panel.

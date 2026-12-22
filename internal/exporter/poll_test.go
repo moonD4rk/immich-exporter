@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"io"
+	"log/slog"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -155,6 +156,10 @@ func visibleTotal(f map[string]any) float64 {
 // golden test pins the value.
 var mockReleaseCheck = time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)
 
+func mockVersion(major, minor, patch int) map[string]any {
+	return map[string]any{"major": major, "minor": minor, "patch": patch, "prerelease": nil}
+}
+
 func immichMock(t *testing.T, isAdmin bool) *httptest.Server {
 	t.Helper()
 	return serve(t, immichMux(isAdmin))
@@ -189,16 +194,19 @@ func immichMux(isAdmin bool) *http.ServeMux {
 	mux.HandleFunc("GET /users/me", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, map[string]any{"isAdmin": isAdmin})
 	})
+	mux.HandleFunc("GET /server/version", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, mockVersion(4, 0, 0))
+	})
 	mux.HandleFunc("GET /server/about", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, map[string]any{"version": "v3.3.4", "ffmpeg": "6.0", "licensed": true})
+		writeJSON(w, map[string]any{"version": "v4.0.0", "ffmpeg": "6.0", "licensed": true})
 	})
 	mux.HandleFunc("GET /server/version-check", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, map[string]any{"releaseVersion": "v3.3.5", "checkedAt": mockReleaseCheck})
+		writeJSON(w, map[string]any{"releaseVersion": "v4.0.1", "checkedAt": mockReleaseCheck})
 	})
 	mux.HandleFunc("GET /server/version-history", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, []map[string]any{
-			{"id": "h2", "version": "3.3.4", "createdAt": "2026-10-20T10:30:00.000Z"},
-			{"id": "h1", "version": "3.3.3", "createdAt": "2026-10-18T06:33:19.829Z"},
+			{"id": "h2", "version": "4.0.0", "createdAt": "2026-10-20T10:30:00.000Z"},
+			{"id": "h1", "version": "3.4.3", "createdAt": "2026-10-18T06:33:19.829Z"},
 		})
 	})
 	mux.HandleFunc("GET /server/features", func(w http.ResponseWriter, _ *http.Request) {
@@ -241,6 +249,30 @@ func immichMux(isAdmin bool) *http.ServeMux {
 			{"filename": "immich-db-backup-20261021T020000-v3.3.4-pg18.6.sql.gz", "filesize": 900, "timezone": "Asia/Shanghai"},
 			{"filename": "immich-db-backup-20261022T020000-v3.3.4-pg18.6.sql.gz", "filesize": 1000, "timezone": "Asia/Shanghai"},
 			{"filename": "uploaded-backup.sql.gz", "filesize": 50, "timezone": "Asia/Shanghai"},
+		}})
+	})
+	// As Immich 4.0.1 answers: a backup that ran, a new one, one only restored from, and another server's.
+	mux.HandleFunc("GET /futo-backups/repository", func(w http.ResponseWriter, _ *http.Request) {
+		own := func(restoreOnly bool) map[string]any {
+			return map[string]any{"paths": []string{"/data"}, "restoreOnly": restoreOnly}
+		}
+		writeJSON(w, map[string]any{"repositories": []map[string]any{
+			{
+				"id": "r1", "name": "Offsite", "worm": false, "siteCode": nil, "configuration": own(false), "metrics": map[string]any{"sizeBytes": 5000},
+				"backupState": map[string]any{
+					"state": "running", "since": "2026-10-23T03:16:00.000Z",
+					"last": map[string]any{"jobId": "j1", "status": "complete", "at": "2026-10-22T03:18:00.500Z", "duration": 120500},
+				},
+			},
+			{
+				"id": "r2", "name": "Basement", "configuration": own(false), "metrics": map[string]any{"sizeBytes": 0},
+				"backupState": map[string]any{"state": "never"},
+			},
+			{
+				"id": "r3", "name": "Old server", "configuration": own(true), "metrics": map[string]any{"sizeBytes": 700},
+				"backupState": map[string]any{"state": "never"},
+			},
+			{"id": "r4", "name": "Someone else's", "metrics": map[string]any{"sizeBytes": 900}},
 		}})
 	})
 	mux.HandleFunc("GET /workflows", func(w http.ResponseWriter, _ *http.Request) {
@@ -287,13 +319,16 @@ func immichMux(isAdmin bool) *http.ServeMux {
 			writeJSON(w, []string{})
 		}
 	})
-	mux.HandleFunc("GET /map/markers", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, []map[string]any{
+	mux.HandleFunc("GET /map/markers", func(w http.ResponseWriter, r *http.Request) {
+		markers := []map[string]any{
 			{"country": "China", "city": "Shanghai", "lat": 31.0, "lon": 121.0},
 			{"country": "China", "city": "", "lat": 31.4, "lon": 121.6},
-			{"country": "Japan", "city": "Tokyo", "lat": 35.7, "lon": 139.7},
 			{"country": "", "city": "", "lat": 0.0, "lon": 0.0},
-		})
+		}
+		if r.URL.Query().Get("isArchived") == "true" {
+			markers = append(markers, map[string]any{"country": "Japan", "city": "Tokyo", "lat": 35.7, "lon": 139.7})
+		}
+		writeJSON(w, markers)
 	})
 	mux.HandleFunc("GET /people", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, map[string]any{
@@ -301,6 +336,7 @@ func immichMux(isAdmin bool) *http.ServeMux {
 				{"id": "p1", "name": "Alice"},
 				{"id": "p2", "name": ""},
 				{"id": "p3", "name": "Bob", "birthDate": "2000-01-01"},
+				{"id": "p4", "name": "", "isHidden": true},
 			},
 			"total": 40, "hidden": 2, "hasNextPage": false,
 		})
@@ -310,11 +346,11 @@ func immichMux(isAdmin bool) *http.ServeMux {
 	})
 	mux.HandleFunc("GET /admin/users", func(w http.ResponseWriter, r *http.Request) {
 		users := []map[string]any{
-			{"id": "u1", "name": "admin", "status": "active", "isAdmin": true},
-			{"id": "u2", "name": "bob", "status": "active", "isAdmin": false},
+			{"id": "u1", "name": "admin", "status": "active", "isAdmin": true, "quotaUsageInBytes": 12500},
+			{"id": "u2", "name": "bob", "status": "active", "isAdmin": false, "quotaUsageInBytes": 950},
 		}
 		if r.URL.Query().Get("withDeleted") == "true" {
-			users = append(users, map[string]any{"id": "u3", "name": "carol", "status": "deleted", "isAdmin": false})
+			users = append(users, map[string]any{"id": "u3", "name": "carol", "status": "deleted", "isAdmin": false, "quotaUsageInBytes": nil})
 		}
 		writeJSON(w, users)
 	})
@@ -483,6 +519,9 @@ func TestPollAdmin(t *testing.T) {
 	if want := []userAssets{{"u1", "admin", 12, 5, 3, 2}, {"u2", "bob", 1, 0, 0, 1}}; !slices.Equal(s.users.assets, want) {
 		t.Errorf("user assets = %+v, want %+v", s.users.assets, want)
 	}
+	if want := []labeledVal{{"u1", "admin", 12500}, {"u2", "bob", 950}}; !slices.Equal(s.users.quotaUsage, want) {
+		t.Errorf("quota usage = %+v, want %+v", s.users.quotaUsage, want)
+	}
 	eq("users active", s.users.byStatus["active"], 2)
 	eq("users deleted", s.users.byStatus["deleted"], 1)
 	eq("albums shared", s.albums.sharedCount, 1)
@@ -504,7 +543,7 @@ func TestPollAdmin(t *testing.T) {
 	eq("storage size", s.server.storageSizeBytes.v, 1000)
 	eq("serverLicensed", s.server.licensed.v, 1)
 	eq("updateAvail", s.server.updateAvail, 1)
-	if s.server.about.version != "v3.3.4" || s.server.latestVersion != "v3.3.5" {
+	if s.server.about.version != "v4.0.0" || s.server.latestVersion != "v4.0.1" {
 		t.Errorf("version = %q, latest = %q", s.server.about.version, s.server.latestVersion)
 	}
 	eq("maintenance", s.server.maintenance.v, 0)
@@ -536,7 +575,10 @@ func TestPollAdmin(t *testing.T) {
 			t.Errorf("collector %s failed", name)
 		}
 	}
-	for _, name := range []string{"users/me", "jobs", "geo", "cameras", "duplicates", "assets/metadata", "people/statistics", "admin/users/statistics"} {
+	for _, name := range []string{
+		"users/me", "jobs", "geo", "cameras", "duplicates", "libraries", "assets/metadata", "people/statistics",
+		"admin/users/statistics", "futo-backups",
+	} {
 		if _, ok := s.health.collectors[name]; !ok {
 			t.Errorf("collector %s missing from %v", name, slices.Collect(maps.Keys(s.health.collectors)))
 		}
@@ -630,8 +672,8 @@ func TestCollectVersionCheck(t *testing.T) {
 				writeJSON(w, body)
 			})
 			p, _ := testPoller(serve(t, mux))
+			p.version = tc.running
 			s := newSnapshot()
-			s.server.about.version = tc.running
 			if err := p.collectVersionCheck(context.Background(), s); err != nil {
 				t.Fatal(err)
 			}
@@ -822,6 +864,149 @@ func TestRefusedBreakdownIsNotRetried(t *testing.T) {
 	}
 }
 
+// brokenPath answers the path named last with a 500, and every other call normally.
+type brokenPath struct {
+	path atomic.Value
+	next http.Handler
+}
+
+func (b *brokenPath) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == b.path.Load() {
+		http.Error(w, `{"message":"boom"}`, http.StatusInternalServerError)
+		return
+	}
+	b.next.ServeHTTP(w, r)
+}
+
+// A poll that can't read the version or the key's role must count what the polls around it count: the other search
+// dialect or the owner's assets alone would show as a jump in the library.
+func TestPollKeepsWhatItKnowsOfTheServer(t *testing.T) {
+	for path, name := range map[string]string{"/server/version": "server/version", "/users/me": "users/me"} {
+		t.Run(name, func(t *testing.T) {
+			b := &brokenPath{next: immichMux(true)}
+			b.path.Store("")
+			p, snap := testPoller(serve(t, b))
+			p.cfg.BreakdownInterval = time.Hour
+			p.poll(t.Context())
+			before := snap.Load()
+			b.path.Store(path)
+			p.poll(t.Context())
+			after := snap.Load()
+
+			if after.health.scrapeSuccess != 0 || after.health.collectors[name].ok {
+				t.Errorf("the failed %s must fail the poll", path)
+			}
+			if !maps.Equal(after.assets.byType, before.assets.byType) || after.assets.serverUsageBytes != before.assets.serverUsageBytes ||
+				after.assets.visible != before.assets.visible || after.server.updateAvail != 1 {
+				t.Errorf("assets changed: %+v, before %+v", after.assets, before.assets)
+			}
+			if len(after.jobs.queues) == 0 || len(after.users.assets) == 0 || !after.metadata.withCamera.ok || !after.ops.futoOK {
+				t.Error("collectors that depend on the version or the role were dropped")
+			}
+		})
+	}
+}
+
+// Until the exporter knows the version and the role it leaves some breakdowns out; they must not wait for the next refresh.
+func TestBreakdownsJoinOnceTheServerIsKnown(t *testing.T) {
+	for path, names := range map[string][]string{
+		"/server/version": {"assets/metadata", "futo-backups"},
+		"/users/me":       {"admin/users/statistics", "futo-backups"},
+	} {
+		b := &brokenPath{next: immichMux(true)}
+		b.path.Store(path)
+		p, snap := testPoller(serve(t, b))
+		p.cfg.BreakdownInterval = time.Hour
+		p.poll(t.Context())
+		for _, name := range names {
+			if _, ran := snap.Load().health.collectors[name]; ran {
+				t.Errorf("%s ran before %s was answered", name, path)
+			}
+		}
+		b.path.Store("")
+		p.poll(t.Context())
+		for _, name := range names {
+			if !snap.Load().health.collectors[name].ok {
+				t.Errorf("%s did not join on the poll after %s was answered", name, path)
+			}
+		}
+	}
+}
+
+func TestCollectVersion(t *testing.T) {
+	rc := mockVersion(4, 1, 0)
+	rc["prerelease"] = 2
+	for want, body := range map[string]map[string]any{"4.0.1": mockVersion(4, 0, 1), "4.1.0-rc.2": rc, "1.132.3": {"major": 1, "minor": 132, "patch": 3}} {
+		p, _ := testPoller(serve(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, body) })))
+		if err := p.collectVersion(t.Context(), newSnapshot()); err != nil || p.version != want {
+			t.Errorf("version = %q, %v; want %q", p.version, err, want)
+		}
+	}
+}
+
+func TestAtLeast(t *testing.T) {
+	for version, want := range map[string]bool{
+		"4.0.0": true, "v4.0.1": true, "10.0.0": true, "4.0.0-rc.1": true, "3.99.9": false, "1.133.0": false, "": false, "nightly": false,
+	} {
+		if got := atLeast(version, 4, 0); got != want {
+			t.Errorf("atLeast(%q, 4, 0) = %v, want %v", version, got, want)
+		}
+	}
+}
+
+// Immich 3.4 reports FUTO Backups as a switch and Immich 4 has it always on, without a flag to say so.
+func TestBackupsFeature(t *testing.T) {
+	cases := []struct {
+		version  string
+		features map[string]any // nil for a server without the route
+		want     opt
+	}{
+		{"3.3.5", map[string]any{"trash": true}, opt{}},
+		{"3.4.3", map[string]any{"backups": false}, set(0)},
+		{"4.0.0", map[string]any{"trash": true}, set(1)},
+		{"4.0.0", nil, set(1)},
+		{"5.0.0", map[string]any{"backups": false}, set(0)},
+	}
+	for _, c := range cases {
+		p, _ := testPoller(serve(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case r.URL.Path == "/config":
+				writeJSON(w, map[string]any{})
+			case c.features == nil:
+				http.NotFound(w, r)
+			default:
+				writeJSON(w, c.features)
+			}
+		})))
+		p.version = c.version
+		s := newSnapshot()
+		if err := p.collectFeatures(t.Context(), s); err != nil {
+			t.Fatal(err)
+		}
+		v, ok := s.server.features["backups"]
+		if (opt{v, ok}) != c.want {
+			t.Errorf("Immich %s, features %v: backups = %v (present=%v), want %v", c.version, c.features, v, ok, c.want)
+		}
+	}
+}
+
+// The limit holds until the library shrinks or the setting changes, so a line per refresh would say nothing new.
+func TestSkippedBreakdownIsLoggedOnce(t *testing.T) {
+	var out bytes.Buffer
+	logger := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&out, nil)))
+	defer slog.SetDefault(logger)
+	p := &poller{cfg: Config{FanoutLimit: 2}}
+	for _, n := range []int{3, 4, 2, 3} {
+		if got := p.skipped("cameras/model", n); got != (n > 2) {
+			t.Errorf("skipped(%d) = %v", n, got)
+		}
+	}
+	if n := bytes.Count(out.Bytes(), []byte("breakdown left out")); n != 2 {
+		t.Errorf("logged %d times, want once for each time it went over the limit:\n%s", n, out.String())
+	}
+}
+
 // A camera breakdown short of one count is a failure to retry, not a success: the makes that answered stay meanwhile.
 func TestCameraBreakdownShortOfACountIsRetried(t *testing.T) {
 	var sony atomic.Int32
@@ -936,8 +1121,8 @@ func TestSearchFilterNeedsImmich32(t *testing.T) {
 	mux := immichMux(true)
 	var filtered atomic.Int32
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/server/about" {
-			writeJSON(w, map[string]any{"version": "v3.1.0"})
+		if r.URL.Path == "/server/version" {
+			writeJSON(w, mockVersion(3, 1, 0))
 			return
 		}
 		if r.URL.Path == "/search/statistics" {
@@ -967,8 +1152,8 @@ func TestSearchFilterNeedsImmich32(t *testing.T) {
 	}
 }
 
-// From Immich 3.2 every count goes through StatisticsSearchDto.filter: the flat fields count the hidden video half
-// of each live photo as an asset, and Immich 4 drops them.
+// From Immich 3.2 every count goes through StatisticsSearchDto.filter: the flat fields, now deprecated, count the
+// hidden video half of each live photo as an asset.
 func TestCountsUseSearchFilterFromImmich32(t *testing.T) {
 	mux := immichMux(true)
 	var flat atomic.Int32
@@ -987,7 +1172,7 @@ func TestCountsUseSearchFilterFromImmich32(t *testing.T) {
 	p, snap := testPoller(serve(t, h))
 	p.poll(context.Background())
 	if n := flat.Load(); n != 0 {
-		t.Errorf("%d flat-field queries sent to a v3.3 server", n)
+		t.Errorf("%d flat-field queries sent to a v4 server", n)
 	}
 	s := snap.Load()
 	for name, v := range map[string]float64{

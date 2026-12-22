@@ -91,6 +91,8 @@ linters:
         - shadow
     misspell:
       locale: US
+      ignore-rules:
+        - cancelled # a status FUTO Backups reports
     nakedret:
       max-func-lines: 5
     nestif:
