@@ -16,6 +16,8 @@ spec:
     metadata:
       labels: { app: immich-exporter }
     spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false # they would set IMMICH_PORT to a tcp:// URL when a Service here is named immich
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
