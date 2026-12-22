@@ -79,6 +79,19 @@ func TestAlertRulesUseExportedMetrics(t *testing.T) {
 	}
 }
 
+// promtool runs testdata/alerts.test.yml in CI; a rule without a case there has never been seen to fire.
+func TestEveryAlertHasACase(t *testing.T) {
+	raw, err := os.ReadFile("testdata/alerts.test.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range loadAlertRules(t) {
+		if !strings.Contains(string(raw), `alertname="`+r.Alert+`"`) {
+			t.Errorf("%s: no case in testdata/alerts.test.yml expects it to fire", r.Alert)
+		}
+	}
+}
+
 // Rule expressions evaluate as instant queries on both backends; they usually return nothing on the golden
 // data, so only errors count, such as MetricsQL that Prometheus rejects.
 func TestAlertRulesEvaluateOnBackends(t *testing.T) {

@@ -1,0 +1,365 @@
+# Unit tests for deploy/alerts.yml: promtool test rules grafana/testdata/alerts.test.yml
+# Each case plays one situation and lists every alert that fires in it, so a second alert for the same cause fails too.
+rule_files:
+  - ../../deploy/alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: Nothing scrapes the exporter
+    interval: 1m
+    promql_expr_test:
+      - expr: &firing count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 9m
+      - expr: *firing
+        eval_time: 11m
+        exp_samples:
+          - labels: '{alertname="ImmichExporterMissing"}'
+            value: 1
+
+  - name: Immich is down, so every poll fails and the data ages
+    interval: 1m
+    input_series:
+      - series: immich_exporter_build_info{instance="a"}
+        values: 1x240
+      - series: immich_exporter_up{instance="a"}
+        values: 1x59 0x180
+      - series: immich_up{instance="a"}
+        values: 1x59 0x180
+      - series: immich_exporter_last_success_timestamp_seconds{instance="a"}
+        values: 0+60x59 3540x180
+      - series: immich_exporter_collector_success{instance="a", collector="assets"}
+        values: 1x59 _x180
+    promql_expr_test:
+      - expr: *firing
+        eval_time: 1h
+      - expr: *firing
+        eval_time: 1h6m
+        exp_samples:
+          - labels: '{alertname="ImmichDown"}'
+            value: 1
+      - expr: *firing
+        eval_time: 4h
+        exp_samples:
+          - labels: '{alertname="ImmichDown"}'
+            value: 1
+
+  - name: The API key was revoked, which fails the poll at its first collector
+    interval: 1m
+    input_series:
+      - series: immich_exporter_build_info{instance="a"}
+        values: 1x240
+      - series: immich_exporter_up{instance="a"}
+        values: 1x59 0x180
+      - series: immich_up{instance="a"}
+        values: 1x240
+      - series: immich_exporter_last_success_timestamp_seconds{instance="a"}
+        values: 0+60x59 3540x180
+      - series: immich_exporter_collector_success{instance="a", collector="users/me"}
+        values: 1x59 0x180
+    promql_expr_test:
+      - expr: *firing
+        eval_time: 1h14m
+      - expr: *firing
+        eval_time: 1h16m
+        exp_samples:
+          - labels: '{alertname="ImmichExporterPollFailing"}'
+            value: 1
+      - expr: *firing
+        eval_time: 4h
+        exp_samples:
+          - labels: '{alertname="ImmichExporterPollFailing"}'
+            value: 1
+
+  - name: The exporter hangs after a successful poll
+    interval: 1m
+    input_series:
+      - series: immich_exporter_build_info{instance="a"}
+        values: 1x60
+      - series: immich_exporter_up{instance="a"}
+        values: 1x60
+      - series: immich_up{instance="a"}
+        values: 1x60
+      - series: immich_exporter_last_success_timestamp_seconds{instance="a"}
+        values: 0x60
+    promql_expr_test:
+      - expr: *firing
+        eval_time: 35m
+      - expr: *firing
+        eval_time: 37m
+        exp_samples:
+          - labels: '{alertname="ImmichExporterStale"}'
+            value: 1
+
+  - name: An upgrade breaks one collector, while another never had the permission
+    interval: 1m
+    input_series:
+      - series: immich_exporter_build_info{instance="a"}
+        values: 1x180
+      - series: immich_exporter_up{instance="a"}
+        values: 1x180
+      - series: immich_exporter_collector_success{instance="a", collector="tags"}
+        values: 1x59 0x120
+      - series: immich_exporter_collector_success{instance="a", collector="sessions"}
+        values: 0x180
+    promql_expr_test:
+      - expr: *firing
+        eval_time: 1h59m
+      - expr: count by (alertname, collector) (ALERTS{alertstate="firing"})
+        eval_time: 2h1m
+        exp_samples:
+          - labels: '{alertname="ImmichExporterCollectorFailing", collector="tags"}'
+            value: 1
+
+  - name: A long restore in maintenance mode, on an Immich before 4 that answers its ping with an error
+    interval: 1m
+    input_series:
+      - series: immich_exporter_build_info{instance="a"}
+        values: 1x60
+      - series: immich_exporter_up{instance="a"}
+        values: 1x60
+      - series: immich_up{instance="a"}
+        values: 0x60
+      - series: immich_server_maintenance_mode{instance="a"}
+        values: 1x60
+    promql_expr_test:
+      - expr: *firing
+        eval_time: 29m
+      - expr: *firing
+        eval_time: 31m
+        exp_samples:
+          - labels: '{alertname="ImmichMaintenanceMode"}'
+            value: 1
+
+  - name: Thumbnail jobs fail, while the exporter restarts under a new instance with old failures in another queue
+    interval: 1m
+    input_series:
+      - series: immich_exporter_build_info{instance="a"}
+        values: 1x300
+      - series: immich_job_queue{instance="a", queue="thumbnailGeneration", state="failed"}
+        values: 0x119 3x180
+      - series: immich_job_queue{instance="a", queue="library", state="failed"}
+        values: 7x119
+      - series: immich_job_queue{instance="b", queue="library", state="failed"}
+        values: _x119 7x180
+    promql_expr_test:
+      - expr: count by (alertname, queue) (ALERTS{alertstate="firing"})
+        eval_time: 2h20m
+        exp_samples:
+          - labels: '{alertname="ImmichJobsFailing", queue="thumbnailGeneration"}'
+            value: 1
+      - expr: *firing
+        eval_time: 3h5m
+
+  - name: One queue has stalled, one is paused and one is busy
+    interval: 1m
+    input_series:
+      - series: immich_exporter_build_info
+        values: 1x1500
+      - series: immich_job_queue{queue="ocr", state="waiting"}
+        values: 5x1500
+      - series: immich_job_queue{queue="ocr", state="active"}
+        values: 0x1500
+      - series: immich_job_queue_paused{queue="ocr"}
+        values: 0x1500
+      - series: immich_job_queue{queue="smartSearch", state="waiting"}
+        values: 5x1500
+      - series: immich_job_queue{queue="smartSearch", state="active"}
+        values: 0x1500
+      - series: immich_job_queue_paused{queue="smartSearch"}
+        values: 1x1500
+      - series: immich_job_queue{queue="library", state="waiting"}
+        values: 5x1500
+      - series: immich_job_queue{queue="library", state="active"}
+        values: 1x1500
+    promql_expr_test:
+      - expr: count by (alertname, queue) (ALERTS{alertstate="firing"})
+        eval_time: 1h1m
+        exp_samples:
+          - labels: '{alertname="ImmichQueueStalled", queue="ocr"}'
+            value: 1
+      - expr: count by (alertname, queue) (ALERTS{alertstate="firing"})
+        eval_time: 24h1m
+        exp_samples:
+          - labels: '{alertname="ImmichQueueStalled", queue="ocr"}'
+            value: 1
+          - labels: '{alertname="ImmichQueuePaused", queue="smartSearch"}'
+            value: 1
+
+  - name: The library volume is almost full, but no longer growing
+    interval: 1m
+    input_series:
+      - series: immich_exporter_build_info
+        values: 1x600
+      - series: immich_storage_available_bytes
+        values: 4x600
+      - series: immich_storage_size_bytes
+        values: 100x600
+    promql_expr_test:
+      - expr: *firing
+        eval_time: 10h
+        exp_samples:
+          - labels: '{alertname="ImmichStorageLow"}'
+            value: 1
+
+  - name: The library volume loses a percent a day with 20% left
+    interval: 5m
+    input_series:
+      - series: immich_exporter_build_info
+        values: 1x2100
+      - series: immich_storage_available_bytes
+        values: 28800-5x2100
+      - series: immich_storage_size_bytes
+        values: 144000x2100
+    promql_expr_test:
+      - expr: *firing
+        eval_time: 7d
+        exp_samples:
+          - labels: '{alertname="ImmichStorageFillingUp"}'
+            value: 1
+
+  - name: Files went missing, others are merely untracked
+    interval: 1m
+    input_series:
+      - series: immich_exporter_build_info
+        values: 1x70
+      - series: immich_assets_offline
+        values: 3x70
+      - series: immich_integrity_issues{type="missing_file"}
+        values: 2x70
+      - series: immich_integrity_issues{type="checksum_mismatch"}
+        values: 0x70
+      - series: immich_integrity_issues{type="untracked_file"}
+        values: 40x70
+    promql_expr_test:
+      - expr: count by (alertname, type) (ALERTS{alertstate="firing"})
+        eval_time: 61m
+        exp_samples:
+          - labels: '{alertname="ImmichAssetsOffline"}'
+            value: 1
+          - labels: '{alertname="ImmichIntegrityIssues", type="missing_file"}'
+            value: 1
+
+  - name: Database backups never started, so there is no age to go by
+    interval: 1m
+    input_series:
+      - series: immich_exporter_build_info
+        values: 1x1600
+      - series: immich_database_backups
+        values: 0x1600
+      - series: immich_database_backups_size_bytes
+        values: 0x1600
+    promql_expr_test:
+      - expr: *firing
+        eval_time: 25h59m
+      - expr: *firing
+        eval_time: 26h1m
+        exp_samples:
+          - labels: '{alertname="ImmichDatabaseBackupMissing"}'
+            value: 1
+
+  - name: Database backups stopped after a truncated one
+    interval: 1m
+    input_series:
+      - series: immich_exporter_build_info
+        values: 1x1700
+      - series: immich_database_backups
+        values: 10x1700
+      - series: immich_database_backups_size_bytes
+        values: 910x1700
+      - series: immich_database_backup_last_size_bytes
+        values: 10x1700
+      - series: immich_database_backup_last_timestamp_seconds
+        values: 0x1700
+    promql_expr_test:
+      - expr: *firing
+        eval_time: 61m
+        exp_samples:
+          - labels: '{alertname="ImmichDatabaseBackupShrank"}'
+            value: 1
+      - expr: *firing
+        eval_time: 27h2m
+        exp_samples:
+          - labels: '{alertname="ImmichDatabaseBackupShrank"}'
+            value: 1
+          - labels: '{alertname="ImmichDatabaseBackupStale"}'
+            value: 1
+
+  - name: FUTO backups in every state, with the latest run of each on the first day
+    interval: 5m
+    input_series:
+      - series: immich_exporter_build_info
+        values: 1x2500
+      - series: immich_futo_backup_last_status{backup="Offsite", status="complete"}
+        values: 1x2500
+      - series: immich_futo_backup_last_status{backup="Offsite", status="failed"}
+        values: 0x2500
+      - series: immich_futo_backup_last_timestamp_seconds{backup="Offsite"}
+        values: 0+300x2500
+      - series: immich_futo_backup_last_status{backup="NAS", status="failed"}
+        values: 1x2500
+      - series: immich_futo_backup_last_timestamp_seconds{backup="NAS"}
+        values: 0+300x2500
+      - series: immich_futo_backup_last_status{backup="Attic", status="cancelled"}
+        values: 1x2500
+      - series: immich_futo_backup_last_timestamp_seconds{backup="Attic"}
+        values: 0x2500
+      - series: immich_futo_backup_last_status{backup="Garage", status="never"}
+        values: 1x2500
+    promql_expr_test:
+      - expr: count by (alertname, backup) (ALERTS{alertstate="firing"})
+        eval_time: 7d
+        exp_samples:
+          - labels: '{alertname="ImmichFutoBackupFailed", backup="NAS"}'
+            value: 1
+      - expr: count by (alertname, backup) (ALERTS{alertstate="firing"})
+        eval_time: 8d2h
+        exp_samples:
+          - labels: '{alertname="ImmichFutoBackupFailed", backup="NAS"}'
+            value: 1
+          - labels: '{alertname="ImmichFutoBackupStale", backup="Attic"}'
+            value: 1
+          - labels: '{alertname="ImmichFutoBackupNeverRan", backup="Garage"}'
+            value: 1
+
+  - name: One user is near their quota with the trash, one far from it, one may not upload and one has no quota
+    interval: 1m
+    input_series:
+      - series: immich_exporter_build_info
+        values: 1x70
+      - series: immich_user_usage_bytes{user="Sam"}
+        values: 80x70
+      - series: immich_user_quota_usage_bytes{user="Sam"}
+        values: 95x70
+      - series: immich_user_quota_bytes{user="Sam"}
+        values: 100x70
+      - series: immich_user_quota_usage_bytes{user="Riley"}
+        values: 40x70
+      - series: immich_user_quota_bytes{user="Riley"}
+        values: 100x70
+      - series: immich_user_quota_usage_bytes{user="Jamie"}
+        values: 5x70
+      - series: immich_user_quota_bytes{user="Jamie"}
+        values: 0x70
+      - series: immich_user_quota_usage_bytes{user="Alex"}
+        values: 900x70
+    promql_expr_test:
+      - expr: count by (alertname, user) (ALERTS{alertstate="firing"})
+        eval_time: 61m
+        exp_samples:
+          - labels: '{alertname="ImmichUserQuotaNearlyFull", user="Sam"}'
+            value: 1
+
+  - name: A newer Immich release is out
+    interval: 1m
+    input_series:
+      - series: immich_exporter_build_info
+        values: 1x1500
+      - series: immich_server_update_available
+        values: 1x1500
+    promql_expr_test:
+      - expr: *firing
+        eval_time: 24h1m
+        exp_samples:
+          - labels: '{alertname="ImmichUpdateAvailable"}'
+            value: 1
