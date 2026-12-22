@@ -18,7 +18,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
@@ -96,16 +98,16 @@ func main() {
 		os.Exit(1)
 	}
 
-	base := *flags.baseURL
-	if base == "" {
-		// Immich serves its REST API under /api (the web SPA lives at the root).
-		base = fmt.Sprintf("http://%s:%s/api", *flags.host, *flags.port)
+	base, err := apiURL(*flags.baseURL, *flags.host, *flags.port)
+	if err != nil {
+		logger.Error("invalid configuration", "err", err)
+		os.Exit(1)
 	}
 	if *flags.fanoutConcurrency < 1 {
 		*flags.fanoutConcurrency = 1
 	}
 
-	c := immich.New(base, token, "immich-exporter/"+version,
+	c := immich.New(base.String(), token, "immich-exporter/"+version,
 		&http.Client{Timeout: *flags.requestTimeout, Transport: transport(*flags.fanoutConcurrency)})
 	exp := exporter.New(c, version, exporterConfig(flags))
 
@@ -117,20 +119,25 @@ func main() {
 	go exp.Run(ctx)
 
 	srv := &http.Server{Handler: buildMux(reg, *flags.telemetryPath, logger), ReadHeaderTimeout: 5 * time.Second}
+	stopped := make(chan struct{})
 	go func() {
+		defer close(stopped)
 		<-ctx.Done()
 		shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		//nolint:contextcheck // graceful shutdown needs a fresh context; the parent is already canceled.
-		_ = srv.Shutdown(shutCtx)
+		if err := srv.Shutdown(shutCtx); err != nil {
+			logger.Warn("shutdown cut a scrape short", "err", err)
+		}
 	}()
 
-	logger.Info("starting immich-exporter", "version", version, "immich", base,
+	logger.Info("starting immich-exporter", "version", version, "immich", base.Redacted(),
 		"scrape_interval", flags.interval.String(), "breakdown_interval", flags.breakdownInterval.String())
 	if err := web.ListenAndServe(srv, flags.web, logger); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		logger.Error("web server", "err", err)
 		os.Exit(1)
 	}
+	<-stopped // ListenAndServe returns when the shutdown begins, not when the running scrapes are answered
 }
 
 // transport keeps a connection per fan-out request: the default of two would redo the TLS handshake for the rest.
@@ -192,6 +199,21 @@ func validate(f *appFlags) error {
 	return nil
 }
 
+// apiURL is where Immich serves its REST API: below /api, as the web app has the root.
+func apiURL(base, host, port string) (*url.URL, error) {
+	if base == "" {
+		base = "http://" + net.JoinHostPort(strings.Trim(host, "[]"), port) + "/api"
+	}
+	u, err := url.Parse(base)
+	if err != nil {
+		return nil, fmt.Errorf("--immich.base-url: %w", errors.Unwrap(err)) // the outer error quotes the URL, password included
+	}
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		return nil, fmt.Errorf("--immich.base-url %q must look like http://immich-server:2283/api", u.Redacted())
+	}
+	return u, nil
+}
+
 func exporterConfig(f *appFlags) exporter.Config {
 	return exporter.Config{
 		Interval:          *f.interval,
@@ -210,7 +232,11 @@ func exporterConfig(f *appFlags) exporter.Config {
 
 func buildMux(reg *prometheus.Registry, metricsPath string, logger *slog.Logger) *http.ServeMux {
 	mux := http.NewServeMux()
-	mux.Handle(metricsPath, promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
+	mux.Handle(metricsPath, promhttp.HandlerFor(reg, promhttp.HandlerOpts{
+		ErrorLog:      slog.NewLogLogger(logger.Handler(), slog.LevelError),
+		ErrorHandling: promhttp.ContinueOnError, // one bad series must not take the others down
+		Registry:      reg,
+	}))
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
 	if metricsPath != "/" {
 		landing, err := web.NewLandingPage(web.LandingConfig{
@@ -221,6 +247,7 @@ func buildMux(reg *prometheus.Registry, metricsPath string, logger *slog.Logger)
 				{Address: metricsPath, Text: "Metrics"},
 				{Address: "/healthz", Text: "Health"},
 			},
+			Profiling: "false", // its links lead to pprof, which is not served
 		})
 		if err != nil {
 			logger.Error("landing page", "err", err)

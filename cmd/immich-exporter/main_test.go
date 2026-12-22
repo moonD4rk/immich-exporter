@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -179,10 +180,81 @@ func TestBuildMux(t *testing.T) {
 			t.Errorf("GET %s = %d, want 200 with %q in the body", path, code, want)
 		}
 	}
+	if _, body := get(mux, "/"); strings.Contains(body, "debug/pprof") {
+		t.Error("the landing page links to pprof, which answers 404")
+	}
 
 	// With the metrics at the root there is no room for the landing page.
 	if code, body := get(buildMux(reg, "/", logger), "/"); code != http.StatusOK || !strings.Contains(body, "probe 1") {
 		t.Errorf("GET / = %d, want the metrics", code)
+	}
+}
+
+// A series emitted twice costs that series and an error count, not the whole scrape.
+func TestMetricsSurviveADuplicateSeries(t *testing.T) {
+	desc := prometheus.NewDesc("twice", "Emitted twice.", nil, nil)
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(prometheus.CollectorFunc(func(ch chan<- prometheus.Metric) {
+		ch <- prometheus.MustNewConstMetric(prometheus.NewDesc("once", "Emitted once.", nil, nil), prometheus.GaugeValue, 1)
+		ch <- prometheus.MustNewConstMetric(desc, prometheus.GaugeValue, 1)
+		ch <- prometheus.MustNewConstMetric(desc, prometheus.GaugeValue, 1)
+	}))
+	var logged bytes.Buffer
+	mux := buildMux(reg, "/metrics", slog.New(slog.NewTextHandler(&logged, nil)))
+	var body string
+	for range 2 {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/metrics", http.NoBody))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /metrics = %d, want 200", rec.Code)
+		}
+		body = rec.Body.String()
+	}
+	for _, want := range []string{"once 1", `promhttp_metric_handler_errors_total{cause="gathering"} 1`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("/metrics lacks %q", want)
+		}
+	}
+	if !strings.Contains(logged.String(), "twice") {
+		t.Errorf("the duplicate was not logged: %s", logged.String())
+	}
+}
+
+func TestAPIURL(t *testing.T) {
+	const login = "me:secret@"
+	cases := []struct {
+		name, base, host, port string
+		want                   string // empty when it must be refused
+	}{
+		{name: "host and port", host: "immich-server", port: "2283", want: "http://immich-server:2283/api"},
+		{name: "IPv6 host", host: "fd00::5", port: "2283", want: "http://[fd00::5]:2283/api"},
+		{name: "IPv6 host in brackets", host: "[fd00::5]", port: "2283", want: "http://[fd00::5]:2283/api"},
+		{name: "base URL first", base: "https://photos.test/api", host: "immich-server", port: "2283", want: "https://photos.test/api"},
+		{name: "credentials for a proxy", base: "https://" + login + "photos.test/api", want: "https://" + login + "photos.test/api"},
+		{name: "no scheme", base: "photos.test/api"},
+		{name: "host and port as the base URL", base: "photos.test:2283/api"},
+		{name: "another scheme", base: "ftp://" + login + "photos.test/api"},
+		{name: "no host", base: "http:///api"},
+		{name: "a port without a host", base: "http://:2283/api"},
+		{name: "not a URL", base: "http://" + login + "photos test/api"},
+		{name: "a word for a port", host: "immich-server", port: "http"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			u, err := apiURL(c.base, c.host, c.port)
+			if c.want == "" {
+				if err == nil {
+					t.Fatalf("accepted as %s", u)
+				}
+				if strings.Contains(err.Error(), "secret") {
+					t.Errorf("the error shows the password: %v", err)
+				}
+				return
+			}
+			if err != nil || u.String() != c.want {
+				t.Errorf("apiURL = %v, %v; want %s", u, err, c.want)
+			}
+		})
 	}
 }
 
