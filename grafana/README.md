@@ -45,6 +45,8 @@ Immich's built-in telemetry measures how the server performs; this dashboard sho
 
 4. Import this dashboard and pick your Prometheus data source.
 
+It works on Grafana 11 and later. If the map says "API KEY REQUIRED", update Grafana to 12.4.11, 13.0.9, 13.1.6, 13.2.2 or later: older releases load map tiles that CARTO has put behind an API key.
+
 [`deploy/alerts.yml`](https://github.com/moond4rk/immich-exporter/blob/main/deploy/alerts.yml) has alert rules for, among others, a failing job queue, a filling library volume, integrity-check findings and backups that failed, stopped or never ran. Every panel query and alert rule is tested on Prometheus and VictoriaMetrics.
 
 The screenshots show a synthetic demo library.
