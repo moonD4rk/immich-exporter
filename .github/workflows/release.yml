@@ -35,6 +35,10 @@ jobs:
             echo "::error::Version '$VERSION' must look like v1.2.3 or v1.2.3-rc.1"
             exit 1
           fi
+          if [[ "$VERSION" != *-* && "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Release $VERSION from main, not from $GITHUB_REF_NAME: only a pre-release may come from a branch"
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0

@@ -5,6 +5,9 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Indirect modules too: they are linked into the image, and by default only a security alert bumps them.
+    allow:
+      - dependency-type: all
     groups:
       go-dependencies:
         patterns: ["*"]
