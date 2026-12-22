@@ -28,7 +28,26 @@ type Client struct {
 // New returns a Client for the given API base URL, API key, User-Agent, and HTTP
 // client. The User-Agent lets Immich's logs tell the exporter's requests apart.
 func New(base, token, userAgent string, hc *http.Client) *Client {
-	return &Client{base: strings.TrimRight(base, "/"), token: token, userAgent: userAgent, hc: hc}
+	own := *hc
+	own.CheckRedirect = checkRedirect
+	return &Client{base: strings.TrimRight(base, "/"), token: token, userAgent: userAgent, hc: &own}
+}
+
+// checkRedirect stops the API key from reaching another host, and a POST from arriving as a GET that Immich answers 404.
+func checkRedirect(req *http.Request, via []*http.Request) error {
+	first := via[0]
+	target := req.URL.Scheme + "://" + req.URL.Host
+	switch {
+	case !strings.EqualFold(req.URL.Hostname(), first.URL.Hostname()):
+		return fmt.Errorf("redirected to %s: the API key is not sent to another host, so the base URL must name Immich's own", target)
+	case first.URL.Scheme == "https" && req.URL.Scheme != "https":
+		return fmt.Errorf("redirected to %s: the API key is not sent from https to http", target)
+	case req.Method != first.Method:
+		return fmt.Errorf("redirected to %s as a %s: the base URL must be the address Immich answers on", target, req.Method)
+	case len(via) >= 10:
+		return errors.New("stopped after 10 redirects")
+	}
+	return nil
 }
 
 // APIError carries the HTTP status so callers can treat "expected" failures
@@ -98,7 +117,18 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 		_, _ = io.Copy(io.Discard, resp.Body)
 		return nil
 	}
-	return json.UnmarshalRead(resp.Body, out)
+	if err := json.UnmarshalRead(resp.Body, out); err != nil {
+		return unreadable(method, path, resp, err)
+	}
+	return nil
+}
+
+// unreadable names the usual reason for a page in place of JSON: Immich's web app answers whatever is outside /api.
+func unreadable(method, path string, resp *http.Response, err error) error {
+	if strings.HasPrefix(resp.Header.Get("Content-Type"), "text/html") {
+		return fmt.Errorf("%s %s: answered a web page, not JSON: does the base URL end in /api?", method, path)
+	}
+	return fmt.Errorf("%s %s: read the answer: %w", method, path, err)
 }
 
 // Each decodes the JSON array at path one element at a time, so a listing of the whole library never sits in memory.
@@ -114,7 +144,7 @@ func Each[T any](ctx context.Context, c *Client, path string, visit func(T)) err
 	dec := jsontext.NewDecoder(resp.Body)
 	tok, err := dec.ReadToken()
 	if err != nil {
-		return err
+		return unreadable(http.MethodGet, path, resp, err)
 	}
 	if tok.Kind() != jsontext.BeginArray.Kind() {
 		return fmt.Errorf("GET %s: answered JSON %s, not an array", path, tok.Kind())
@@ -123,12 +153,14 @@ func Each[T any](ctx context.Context, c *Client, path string, visit func(T)) err
 		var v T
 		err = json.UnmarshalDecode(dec, &v)
 		if err != nil {
-			return err
+			return unreadable(http.MethodGet, path, resp, err)
 		}
 		visit(v)
 	}
-	_, err = dec.ReadToken()
-	return err
+	if _, err = dec.ReadToken(); err != nil {
+		return unreadable(http.MethodGet, path, resp, err)
+	}
+	return nil
 }
 
 // Get issues a GET and decodes the JSON response into out (nil to discard).
