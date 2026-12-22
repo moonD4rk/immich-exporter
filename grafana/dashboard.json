@@ -2836,7 +2836,8 @@
               "type": "auto"
             },
             "filterable": false,
-            "inspect": false
+            "inspect": false,
+            "minWidth": 80
           },
           "thresholds": {
             "mode": "absolute",
@@ -2873,7 +2874,7 @@
               },
               {
                 "id": "custom.minWidth",
-                "value": 150
+                "value": 100
               }
             ]
           }
@@ -2959,7 +2960,8 @@
               "type": "auto"
             },
             "filterable": false,
-            "inspect": false
+            "inspect": false,
+            "minWidth": 80
           },
           "thresholds": {
             "mode": "absolute",
@@ -2996,7 +2998,7 @@
               },
               {
                 "id": "custom.minWidth",
-                "value": 150
+                "value": 100
               }
             ]
           }
@@ -3291,7 +3293,8 @@
                   "type": "auto"
                 },
                 "filterable": false,
-                "inspect": false
+                "inspect": false,
+                "minWidth": 80
               },
               "thresholds": {
                 "mode": "absolute",
@@ -3328,7 +3331,7 @@
                   },
                   {
                     "id": "custom.minWidth",
-                    "value": 150
+                    "value": 100
                   }
                 ]
               }
@@ -3414,7 +3417,8 @@
                   "type": "auto"
                 },
                 "filterable": false,
-                "inspect": false
+                "inspect": false,
+                "minWidth": 80
               },
               "thresholds": {
                 "mode": "absolute",
@@ -3451,7 +3455,7 @@
                   },
                   {
                     "id": "custom.minWidth",
-                    "value": 150
+                    "value": 100
                   }
                 ]
               }
@@ -3537,7 +3541,8 @@
                   "type": "auto"
                 },
                 "filterable": false,
-                "inspect": false
+                "inspect": false,
+                "minWidth": 80
               },
               "thresholds": {
                 "mode": "absolute",
@@ -3574,7 +3579,7 @@
                   },
                   {
                     "id": "custom.minWidth",
-                    "value": 150
+                    "value": 100
                   }
                 ]
               }
@@ -4065,7 +4070,8 @@
                   "type": "auto"
                 },
                 "filterable": false,
-                "inspect": false
+                "inspect": false,
+                "minWidth": 80
               },
               "thresholds": {
                 "mode": "absolute",
@@ -4102,7 +4108,7 @@
                   },
                   {
                     "id": "custom.minWidth",
-                    "value": 150
+                    "value": 100
                   }
                 ]
               }
@@ -4727,7 +4733,8 @@
                   "type": "auto"
                 },
                 "filterable": false,
-                "inspect": false
+                "inspect": false,
+                "minWidth": 80
               },
               "thresholds": {
                 "mode": "absolute",
@@ -4764,7 +4771,7 @@
                   },
                   {
                     "id": "custom.minWidth",
-                    "value": 150
+                    "value": 100
                   }
                 ]
               }
@@ -4811,7 +4818,7 @@
           "transparent": false,
           "gridPos": {
             "h": 10,
-            "w": 12,
+            "w": 11,
             "x": 0,
             "y": 57
           }
@@ -4966,7 +4973,7 @@
           "gridPos": {
             "h": 10,
             "w": 8,
-            "x": 12,
+            "x": 11,
             "y": 57
           }
         },
@@ -5033,8 +5040,8 @@
           "transparent": false,
           "gridPos": {
             "h": 10,
-            "w": 4,
-            "x": 20,
+            "w": 5,
+            "x": 19,
             "y": 57
           }
         }
@@ -5499,7 +5506,8 @@
                   "type": "auto"
                 },
                 "filterable": false,
-                "inspect": false
+                "inspect": false,
+                "minWidth": 80
               },
               "thresholds": {
                 "mode": "absolute",
@@ -5521,7 +5529,7 @@
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 100
+                    "value": 80
                   }
                 ]
               },
@@ -5533,7 +5541,7 @@
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 100
+                    "value": 80
                   }
                 ]
               },
@@ -5560,7 +5568,7 @@
                   },
                   {
                     "id": "custom.minWidth",
-                    "value": 150
+                    "value": 100
                   },
                   {
                     "id": "unit",
@@ -5583,7 +5591,7 @@
                   },
                   {
                     "id": "custom.width",
-                    "value": 140
+                    "value": 110
                   },
                   {
                     "id": "color",
@@ -5669,7 +5677,7 @@
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 110
+                    "value": 90
                   }
                 ]
               },
@@ -5681,7 +5689,7 @@
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 110
+                    "value": 90
                   }
                 ]
               },
@@ -5693,7 +5701,7 @@
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 110
+                    "value": 90
                   }
                 ]
               },
@@ -5705,7 +5713,7 @@
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 110
+                    "value": 90
                   }
                 ]
               }
@@ -7699,7 +7707,8 @@
                   "type": "auto"
                 },
                 "filterable": false,
-                "inspect": false
+                "inspect": false,
+                "minWidth": 80
               },
               "mappings": [
                 {
@@ -7724,6 +7733,18 @@
               "unit": "short"
             },
             "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Queue"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 190
+                  }
+                ]
+              },
               {
                 "matcher": {
                   "id": "byName",
@@ -7942,7 +7963,8 @@
                   "type": "auto"
                 },
                 "filterable": false,
-                "inspect": false
+                "inspect": false,
+                "minWidth": 80
               },
               "thresholds": {
                 "mode": "absolute",
@@ -8219,7 +8241,7 @@
           "transparent": false,
           "gridPos": {
             "h": 8,
-            "w": 8,
+            "w": 7,
             "x": 0,
             "y": 61
           }
@@ -8313,8 +8335,8 @@
           "transparent": false,
           "gridPos": {
             "h": 8,
-            "w": 8,
-            "x": 8,
+            "w": 7,
+            "x": 7,
             "y": 61
           }
         },
@@ -8363,7 +8385,8 @@
                   "type": "auto"
                 },
                 "filterable": false,
-                "inspect": false
+                "inspect": false,
+                "minWidth": 80
               },
               "thresholds": {
                 "mode": "absolute",
@@ -8411,7 +8434,7 @@
                   },
                   {
                     "id": "custom.width",
-                    "value": 90
+                    "value": 80
                   }
                 ]
               },
@@ -8438,7 +8461,7 @@
                   },
                   {
                     "id": "custom.minWidth",
-                    "value": 150
+                    "value": 100
                   },
                   {
                     "id": "unit",
@@ -8497,8 +8520,8 @@
           "transparent": false,
           "gridPos": {
             "h": 8,
-            "w": 8,
-            "x": 16,
+            "w": 10,
+            "x": 14,
             "y": 61
           }
         },
@@ -8530,7 +8553,7 @@
               },
               "expr": "max(immich_integrity_issues{type=\"checksum_mismatch\"})",
               "instant": true,
-              "legendFormat": "Checksum mismatches",
+              "legendFormat": "Changed files",
               "range": false,
               "refId": "B"
             },
@@ -8598,7 +8621,7 @@
               {
                 "matcher": {
                   "id": "byName",
-                  "options": "Checksum mismatches"
+                  "options": "Changed files"
                 },
                 "properties": [
                   {
@@ -8678,7 +8701,7 @@
           "transparent": false,
           "gridPos": {
             "h": 8,
-            "w": 8,
+            "w": 7,
             "x": 0,
             "y": 69
           }
@@ -8848,8 +8871,8 @@
           "transparent": false,
           "gridPos": {
             "h": 8,
-            "w": 8,
-            "x": 8,
+            "w": 7,
+            "x": 7,
             "y": 69
           }
         },
@@ -8909,7 +8932,8 @@
                   "type": "auto"
                 },
                 "filterable": false,
-                "inspect": false
+                "inspect": false,
+                "minWidth": 80
               },
               "noValue": "No backup set up",
               "thresholds": {
@@ -9099,8 +9123,8 @@
           "transparent": false,
           "gridPos": {
             "h": 8,
-            "w": 8,
-            "x": 16,
+            "w": 10,
+            "x": 14,
             "y": 69
           }
         },
