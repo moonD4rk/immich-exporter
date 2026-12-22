@@ -52,14 +52,19 @@ A series is absent rather than zero while the exporter doesn't know its value: b
 | `immich_database_backups_size_bytes` | — | Total size of the database backups in Immich's backups folder. |
 | `immich_database_backup_last_timestamp_seconds` | — | Unix time of the newest database backup, read from its file name. |
 | `immich_database_backup_last_size_bytes` | — | Size of the newest database backup, in bytes. |
+| `immich_futo_backups` | — | Backups set up in Immich's FUTO Backups, without repositories this server only restores from (Immich 4+). |
+| `immich_futo_backup_last_status` | `backup_id`, `backup`, `status` | 1 for how the backup's latest finished run ended, 0 for the other outcomes: complete, warn, failed, cancelled, incomplete, or never before the first run. |
+| `immich_futo_backup_last_timestamp_seconds` | `backup_id`, `backup` | Unix time the backup's latest run ended, whatever its outcome. |
+| `immich_futo_backup_last_duration_seconds` | `backup_id`, `backup` | Duration of the backup's latest run, in seconds. |
+| `immich_futo_backup_size_bytes` | `backup_id`, `backup` | Size of the backup's repository, in bytes; absent until Immich has measured it. |
 
 ### Assets
 
 | Metric | Labels | Description |
 | --- | --- | --- |
 | `immich_assets` | `type` | Number of assets by type: every user's with an admin key, the key owner's otherwise. |
-| `immich_assets_storage_bytes` | `type` | Storage used by assets by type, in bytes (admin). |
-| `immich_server_usage_bytes` | — | Total bytes used by all original assets server-wide (admin). |
+| `immich_assets_storage_bytes` | `type` | Size of every user's uploaded originals by type, in bytes: like server_usage_bytes, without external libraries, the trash and generated files (admin). |
+| `immich_server_usage_bytes` | — | Size of every user's uploaded originals, in bytes. External libraries, the trash and generated files such as thumbnails and transcoded videos are not counted (admin). |
 | `immich_assets_by_year` | `year` | Assets in the timeline by the year they were taken. |
 | `immich_assets_by_rating` | `rating` | Assets by star rating (1-5, or 'unrated'). |
 | `immich_assets_visible` | — | Assets in the API key owner's timeline and archive, which leaves out the trash and hidden and locked assets. The counts that come from Immich's search are counted among these. |
@@ -94,7 +99,7 @@ A series is absent rather than zero while the exporter doesn't know its value: b
 | `immich_places_cities` | — | Number of distinct cities with assets. |
 | `immich_places_states` | — | Number of distinct states/provinces with assets. |
 | `immich_places_countries` | — | Number of distinct countries with assets. |
-| `immich_assets_geotagged` | — | Number of geotagged assets (from /map/markers). |
+| `immich_assets_geotagged` | — | Geotagged assets among those immich_assets_visible counts. |
 | `immich_assets_by_country` | `country`, `lat`, `lon` | Geotagged assets per country. lat/lon = centroid of the country's own assets for a coords-mode geomap (no country-name mapping needed; works for every country). |
 | `immich_assets_by_city` | `city`, `country`, `lat`, `lon` | Geotagged assets per city. lat/lon = centroid of the city's own assets for a coords-mode geomap. |
 
@@ -107,7 +112,7 @@ A series is absent rather than zero while the exporter doesn't know its value: b
 | `immich_people_named` | — | Number of named (identified) people. |
 | `immich_people_unnamed` | — | Number of unnamed people (detected but unlabelled). |
 | `immich_people_with_birthdate` | — | Number of people with a birth date set. |
-| `immich_person_assets` | `person_id`, `person` | Assets per person (top-N by asset count). |
+| `immich_person_assets` | `person_id`, `person` | Assets per person (top-N by asset count), leaving out hidden people. |
 
 ### Users
 
@@ -117,9 +122,10 @@ A series is absent rather than zero while the exporter doesn't know its value: b
 | `immich_users_by_role` | `role` | Number of users by role. |
 | `immich_user_photos` | `user_id`, `user` | Per-user photo count. |
 | `immich_user_videos` | `user_id`, `user` | Per-user video count. |
-| `immich_user_usage_bytes` | `user_id`, `user` | Per-user total storage usage, in bytes. |
-| `immich_user_storage_bytes` | `user_id`, `user`, `type` | Per-user storage usage by asset type, in bytes. |
+| `immich_user_usage_bytes` | `user_id`, `user` | Per-user size of the uploaded originals, in bytes, without external libraries, the trash and generated files. |
+| `immich_user_storage_bytes` | `user_id`, `user`, `type` | Per-user size of the uploaded originals by asset type, in bytes, counted like user_usage_bytes. |
 | `immich_user_quota_bytes` | `user_id`, `user` | Per-user storage quota in bytes (omitted when unlimited). |
+| `immich_user_quota_usage_bytes` | `user_id`, `user` | Per-user bytes counted against the quota, which Immich enforces on uploads. Unlike user_usage_bytes it includes the trash. |
 | `immich_user_quota_unlimited` | `user_id`, `user` | 1 if the user has no storage quota (unlimited). |
 | `immich_user_assets_favorite` | `user_id`, `user` | Per-user favourited assets (admin). |
 | `immich_user_assets_archived` | `user_id`, `user` | Per-user archived assets (admin). |

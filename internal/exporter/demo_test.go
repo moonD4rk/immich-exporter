@@ -141,9 +141,9 @@ var demoUsers = []struct {
 	photos, videos, quota float64 // shares of the library's photos and videos; quota 0 is unlimited
 }{
 	{"u1", "Alex", 0.61, 0.58, 0},
-	{"u2", "Sam", 0.26, 0.29, 750e9},
-	{"u3", "Jamie", 0.09, 0.09, 300e9},
-	{"u4", "Riley", 0.04, 0.04, 150e9},
+	{"u2", "Sam", 0.26, 0.29, 120e9},
+	{"u3", "Jamie", 0.09, 0.09, 50e9},
+	{"u4", "Riley", 0.04, 0.04, 14e9},
 }
 
 type demoQueue struct {
@@ -282,6 +282,7 @@ func (tl *demoTimeline) snapshotAt(t time.Time) *snapshot {
 	demoCollectors(s, tl.r)
 	demoServer(s, t, images, videos)
 	demoOps(s, t)
+	demoFutoBackups(s, t, images*demoImageBytes+videos*demoVideoBytes)
 	demoAssets(s, t.Year(), images, videos, home, trip, removed)
 	demoCameras(s, images+videos)
 	demoGeo(s, home, trip)
@@ -301,14 +302,14 @@ func (tl *demoTimeline) snapshotAt(t time.Time) *snapshot {
 
 // demoCollectorCosts are the demo's collectors and their typical run time in seconds.
 var demoCollectorCosts = map[string]float64{
-	"maintenance": 0.004, "users/me": 0.006, "server/about": 0.005, "server/version-check": 0.004,
+	"maintenance": 0.004, "users/me": 0.006, "server/version": 0.003, "server/about": 0.005, "server/version-check": 0.004,
 	"server/version-history": 0.005, "server/features": 0.004, "server/config": 0.004, "server/storage": 0.006,
 	"assets": 0.09, "assets/state": 0.21, "assets/rating": 0.16, "timeline/buckets": 0.05, "people": 0.08,
 	"admin/users": 0.01, "jobs": 0.02, "integrity": 0.01, "database-backups": 0.01, "albums": 0.04,
 	"albums/statistics": 0.01, "shared-links": 0.01, "partners": 0.01, "tags": 0.01, "memories": 0.02,
 	"libraries": 0.05, "api-keys": 0.01, "sessions": 0.01, "notifications": 0.01, "workflows": 0.01, "plugins": 0.01,
 	"cameras": 0.92, "geo": 0.31, "people/statistics": 0.84, "duplicates": 0.38, "stacks": 0.03, "assets/metadata": 0.19,
-	"admin/users/statistics": 0.06,
+	"admin/users/statistics": 0.06, "futo-backups": 0.27,
 }
 
 func demoCollectors(s *snapshot, r *rand.Rand) {
@@ -320,17 +321,17 @@ func demoCollectors(s *snapshot, r *rand.Rand) {
 func demoServer(s *snapshot, t time.Time, images, videos float64) {
 	sv := &s.server
 	sv.about = aboutInfo{
-		version: "v3.3.5", sourceRef: "v3.3.5", sourceCommit: "4b1c9e2", build: "18624409130",
-		nodejs: "v24.21.0", exiftool: "13.59", ffmpeg: "7.1.4-3", imagemagick: "7.1.2-21", libvips: "8.18.7", ok: true,
+		version: "v4.0.1", sourceRef: "v4.0.1", sourceCommit: "4b1c9e2", build: "50124409130",
+		nodejs: "v26.15.1", exiftool: "13.69", ffmpeg: "8.1.3-2", imagemagick: "7.1.2-21", libvips: "8.19.0", ok: true,
 	}
-	sv.licensed, sv.latestVersion = set(1), "v3.3.5"
+	sv.licensed, sv.latestVersion = set(1), "v4.0.1"
 	sv.maintenance = set(0)
 	sv.versionCheckedUnix = set(float64(t.Add(-37 * time.Minute).Unix()))
 	sv.versionInstalledUnix = set(float64(t.Add(-4*24*time.Hour - 7*time.Hour).Unix()))
-	for _, f := range []string{"smart_search", "facial_recognition", "duplicate_detection", "map", "reverse_geocoding", "ocr", "sidecar", "search", "trash", "password_login", "email"} {
+	for _, f := range []string{"smart_search", "facial_recognition", "duplicate_detection", "map", "reverse_geocoding", "ocr", "sidecar", "search", "trash", "password_login", "email", "backups"} {
 		sv.features[f] = 1
 	}
-	for _, f := range []string{"oauth", "oauth_auto_launch", "import_faces", "config_file"} {
+	for _, f := range []string{"oauth", "oauth_auto_launch", "import_faces", "config_file", "realtime_transcoding"} {
 		sv.features[f] = 0
 	}
 	sv.trashDays, sv.userDeleteDelayDays, sv.minFaces = set(30), set(7), set(3)
@@ -343,12 +344,36 @@ func demoServer(s *snapshot, t time.Time, images, videos float64) {
 func demoOps(s *snapshot, t time.Time) {
 	o := &s.ops
 	o.integrity["checksum_mismatch"], o.integrity["missing_file"], o.integrity["untracked_file"] = 0, 0, 3
-	last := time.Date(t.Year(), t.Month(), t.Day(), 2, 0, 0, 0, t.Location())
-	if last.After(t) {
-		last = last.AddDate(0, 0, -1)
-	}
 	o.backups, o.backupsBytes, o.backupsOK = 14, 14*47.2e6, true
-	o.lastBackupUnix, o.lastBackupBytes = set(float64(last.Unix())), set(48.1e6)
+	o.lastBackupUnix, o.lastBackupBytes = set(float64(lastNight(t, 2).Unix())), set(48.1e6)
+}
+
+// lastNight is the latest time before t that the clock struck hour.
+func lastNight(t time.Time, hour int) time.Time {
+	at := time.Date(t.Year(), t.Month(), t.Day(), hour, 0, 0, 0, t.Location())
+	if at.After(t) {
+		at = at.AddDate(0, 0, -1)
+	}
+	return at
+}
+
+// demoFutoBackups are a nightly backup offsite and a weekly one to a NAS, whose latest run could not read every file.
+func demoFutoBackups(s *snapshot, t time.Time, library float64) {
+	nightly, weekly := lastNight(t, 3), lastNight(t, 4)
+	for weekly.Weekday() != time.Sunday {
+		weekly = weekly.AddDate(0, 0, -1)
+	}
+	s.ops.futoOK = true
+	s.ops.futoBackups = []futoBackup{
+		{
+			id: "f1", name: "Offsite", status: "complete",
+			lastUnix: set(float64(nightly.Add(7 * time.Minute).Unix())), seconds: set(412), storedSize: set(1.04 * library),
+		},
+		{
+			id: "f2", name: "Cabin NAS", status: "warn",
+			lastUnix: set(float64(weekly.Add(26 * time.Minute).Unix())), seconds: set(1547), storedSize: set(1.02 * library),
+		},
+	}
 }
 
 func demoAssets(s *snapshot, year int, images, videos, home, trip, removed float64) {
@@ -452,9 +477,11 @@ func demoUsersAt(s *snapshot, images, videos float64) {
 	u.byRole["admin"], u.byRole["user"] = 1, float64(len(demoUsers)-1)
 	for _, d := range demoUsers {
 		photos, vids := math.Round(images*d.photos), math.Round(videos*d.videos)
+		usage := photos*demoImageBytes + vids*demoVideoBytes
+		u.quotaUsage = append(u.quotaUsage, labeledVal{d.id, d.name, usage + s.assets.trashed.v*d.photos*demoImageBytes})
 		u.perUser = append(u.perUser, userStat{
 			id: d.id, name: d.name, photos: photos, videos: vids,
-			usageBytes: photos*demoImageBytes + vids*demoVideoBytes, quotaBytes: d.quota, quotaUnlimited: d.quota == 0,
+			usageBytes: usage, quotaBytes: d.quota, quotaUnlimited: d.quota == 0,
 			photoBytes: set(photos * demoImageBytes), videoBytes: set(vids * demoVideoBytes),
 		})
 		a := &s.assets

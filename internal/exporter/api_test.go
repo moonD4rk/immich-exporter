@@ -74,8 +74,8 @@ func exporterSurface(t *testing.T) *apiSurface {
 
 	legacy := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/server/about":
-			writeJSON(w, map[string]any{"version": "v3.1.0"})
+		case "/server/version":
+			writeJSON(w, mockVersion(3, 1, 0))
 		case "/server/features", "/server/config", "/queues":
 			http.NotFound(w, r)
 		default:
@@ -95,7 +95,7 @@ func TestMockServesEveryCall(t *testing.T) {
 	}
 	for _, route := range []string{
 		"GET /server/ping", "POST /search/statistics", "GET /people/{id}/statistics", "GET /admin/users/{id}/statistics",
-		"GET /queues", "GET /jobs", "GET /server/features", "GET /config", "GET /map/markers",
+		"GET /queues", "GET /jobs", "GET /server/features", "GET /config", "GET /map/markers", "GET /futo-backups/repository",
 	} {
 		if a.routes[route] == nil {
 			t.Errorf("%s was not called; routes: %v", route, slices.Sorted(maps.Keys(a.routes)))
@@ -139,6 +139,9 @@ var replaced = map[string]string{
 	"GET /server/config":   "GET /config",
 }
 
+// undocumented are routes Immich serves but keeps out of its spec.
+var undocumented = map[string]bool{"GET /futo-backups/repository": true}
+
 // unlisted are query parameters sent for servers older than the spec; a current one ignores them.
 var unlisted = map[string][]string{"GET /timeline/buckets": {"size"}}
 
@@ -164,12 +167,16 @@ func TestImmichAPIMatchesOpenAPI(t *testing.T) {
 		rawOp, ok := spec.Paths[apiPath][strings.ToLower(method)]
 		successor, hasFallback := replaced[route]
 		if !ok {
-			if hasFallback {
+			switch {
+			case hasFallback:
 				t.Logf("%s is gone; the exporter falls back to %s", route, successor)
-			} else {
+			case !undocumented[route]:
 				t.Errorf("%s is not in the spec: removed or renamed", route)
 			}
 			continue
+		}
+		if undocumented[route] {
+			t.Errorf("%s is in the spec now: drop it from undocumented", route)
 		}
 		var op openAPIOperation
 		if err := json.Unmarshal(rawOp, &op); err != nil {

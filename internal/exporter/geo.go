@@ -3,7 +3,10 @@ package exporter
 import (
 	"cmp"
 	"context"
+	"errors"
+	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -36,22 +39,50 @@ var (
 	dCities          = groupPlaces.desc("places_cities", "Number of distinct cities with assets.")
 	dStates          = groupPlaces.desc("places_states", "Number of distinct states/provinces with assets.")
 	dCountries       = groupPlaces.desc("places_countries", "Number of distinct countries with assets.")
-	dGeotagged       = groupPlaces.desc("assets_geotagged", "Number of geotagged assets (from /map/markers).")
+	dGeotagged       = groupPlaces.desc("assets_geotagged", "Geotagged assets among those immich_assets_visible counts.")
 	dAssetsByCountry = groupPlaces.desc("assets_by_country", "Geotagged assets per country. lat/lon = centroid of the country's own assets for a coords-mode geomap (no country-name mapping needed; works for every country).", "country", "lat", "lon")
 	dAssetsByCity    = groupPlaces.desc("assets_by_city", "Geotagged assets per city. lat/lon = centroid of the city's own assets for a coords-mode geomap.", "city", "country", "lat", "lon")
 )
 
+// centroid averages positions; longitudes average as angles, or a place on both sides of 180° would land off Africa.
+type centroid struct{ lat, sin, cos, n float64 }
+
+func (c *centroid) add(lat, lon float64) {
+	sin, cos := math.Sincos(lon * math.Pi / 180)
+	c.lat, c.sin, c.cos, c.n = c.lat+lat, c.sin+sin, c.cos+cos, c.n+1
+}
+
+func (c *centroid) at(decimals int) latlon {
+	return latlon{lat: degrees(c.lat/c.n, decimals), lon: degrees(math.Atan2(c.sin, c.cos)*180/math.Pi, decimals)}
+}
+
+// degrees rounds a coordinate to a label, with one spelling for zero: "-0.0" would be a second series.
+func degrees(v float64, decimals int) string {
+	s := strconv.FormatFloat(v, 'f', decimals, 64)
+	if strings.Trim(s, "-0.") == "" {
+		return strings.TrimPrefix(s, "-")
+	}
+	return s
+}
+
+// collectPlaces counts the distinct places; one that fails doesn't stop the rest, and one the key may not read is absent.
+func (p *poller) collectPlaces(ctx context.Context, g *geoSnap) error {
+	var failed error
+	for typ, v := range map[string]*opt{"city": &g.cities, "state": &g.states, "country": &g.countries} {
+		names, err := p.c.Suggest(ctx, typ)
+		switch {
+		case err == nil:
+			*v = set(float64(len(names)))
+		case !isSoftStatus(err):
+			failed = errors.Join(failed, fmt.Errorf("%s: %w", typ, err))
+		}
+	}
+	return failed
+}
+
 func (p *poller) collectGeo(ctx context.Context, s *snapshot) error {
 	g := &s.geo
-	if cities, err := p.c.Suggest(ctx, "city"); err == nil {
-		g.cities = set(float64(len(cities)))
-	}
-	if states, err := p.c.Suggest(ctx, "state"); err == nil {
-		g.states = set(float64(len(states)))
-	}
-	if countries, err := p.c.Suggest(ctx, "country"); err == nil {
-		g.countries = set(float64(len(countries)))
-	}
+	placesErr := p.collectPlaces(ctx, g)
 	// One /map/markers call yields the geotagged total, the per-country and
 	// per-city splits, and each group's asset centroid (mean lat/lon) for a
 	// coords-mode geomap — no place-name → ISO mapping required.
@@ -61,11 +92,14 @@ func (p *poller) collectGeo(ctx context.Context, s *snapshot) error {
 		Lat     float64 `json:"lat"`
 		Lon     float64 `json:"lon"`
 	}
-	type acc struct{ sumLat, sumLon, count float64 }
+	markers := "/map/markers"
+	if atLeast(p.version, 1, 133) {
+		markers += "?isArchived=true" // adds the archive to the timeline; before 1.133 it meant the archive alone
+	}
 	var geotagged float64
 	byCountry, byCity := map[string]float64{}, map[cityKey]float64{}
-	countryAgg, cityAgg := map[string]*acc{}, map[cityKey]*acc{}
-	err := immich.Each(ctx, p.c, "/map/markers", func(m marker) {
+	countryAgg, cityAgg := map[string]*centroid{}, map[cityKey]*centroid{}
+	err := immich.Each(ctx, p.c, markers, func(m marker) {
 		geotagged++
 		country := strings.TrimSpace(m.Country)
 		if country == "" {
@@ -81,41 +115,35 @@ func (p *poller) collectGeo(ctx context.Context, s *snapshot) error {
 		if country != "unknown" {
 			a := countryAgg[country]
 			if a == nil {
-				a = &acc{}
+				a = &centroid{}
 				countryAgg[country] = a
 			}
-			a.sumLat, a.sumLon, a.count = a.sumLat+m.Lat, a.sumLon+m.Lon, a.count+1
+			a.add(m.Lat, m.Lon)
 		}
 		if city != "unknown" {
 			a := cityAgg[ck]
 			if a == nil {
-				a = &acc{}
+				a = &centroid{}
 				cityAgg[ck] = a
 			}
-			a.sumLat, a.sumLon, a.count = a.sumLat+m.Lat, a.sumLon+m.Lon, a.count+1
+			a.add(m.Lat, m.Lon)
 		}
 	})
 	if err != nil {
-		return err // a listing cut short must not pass for the whole library
+		return errors.Join(err, placesErr) // a listing cut short must not pass for the whole library
 	}
 	g.geotagged, g.byCountry, g.byCity = set(geotagged), byCountry, byCity
 	for country, a := range countryAgg {
 		// Round to ~11 km so the centroid label stays stable as assets are added.
-		g.countryCentroids[country] = latlon{
-			lat: strconv.FormatFloat(a.sumLat/a.count, 'f', 1, 64),
-			lon: strconv.FormatFloat(a.sumLon/a.count, 'f', 1, 64),
-		}
+		g.countryCentroids[country] = a.at(1)
 	}
 	for ck, a := range cityAgg {
 		// ~1.1 km: city clusters are tight, so finer rounding stays stable while
 		// keeping the marker inside the city.
-		g.cityCentroids[ck] = latlon{
-			lat: strconv.FormatFloat(a.sumLat/a.count, 'f', 2, 64),
-			lon: strconv.FormatFloat(a.sumLon/a.count, 'f', 2, 64),
-		}
+		g.cityCentroids[ck] = a.at(2)
 	}
 	foldCities(g, p.cfg.CityLimit)
-	return nil
+	return placesErr
 }
 
 // foldCities keeps the n cities with the most assets and sums the rest into one

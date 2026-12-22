@@ -92,7 +92,7 @@ immich_assets_encoded 40
 # HELP immich_assets_favorite Number of favourited assets.
 # TYPE immich_assets_favorite gauge
 immich_assets_favorite 12
-# HELP immich_assets_geotagged Number of geotagged assets (from /map/markers).
+# HELP immich_assets_geotagged Geotagged assets among those immich_assets_visible counts.
 # TYPE immich_assets_geotagged gauge
 immich_assets_geotagged 4
 # HELP immich_assets_hidden Number of hidden assets, including the video halves of live photos.
@@ -110,7 +110,7 @@ immich_assets_not_in_album 400
 # HELP immich_assets_offline Number of offline assets (file missing on disk).
 # TYPE immich_assets_offline gauge
 immich_assets_offline 2
-# HELP immich_assets_storage_bytes Storage used by assets by type, in bytes (admin).
+# HELP immich_assets_storage_bytes Size of every user's uploaded originals by type, in bytes: like server_usage_bytes, without external libraries, the trash and generated files (admin).
 # TYPE immich_assets_storage_bytes gauge
 immich_assets_storage_bytes{type="IMAGE"} 9000
 immich_assets_storage_bytes{type="VIDEO"} 3000
@@ -176,6 +176,7 @@ immich_exporter_collector_duration_seconds{collector="assets/state"} 0.01
 immich_exporter_collector_duration_seconds{collector="cameras"} 0.01
 immich_exporter_collector_duration_seconds{collector="database-backups"} 0.01
 immich_exporter_collector_duration_seconds{collector="duplicates"} 0.01
+immich_exporter_collector_duration_seconds{collector="futo-backups"} 0.01
 immich_exporter_collector_duration_seconds{collector="geo"} 0.01
 immich_exporter_collector_duration_seconds{collector="integrity"} 0.01
 immich_exporter_collector_duration_seconds{collector="jobs"} 0.01
@@ -191,6 +192,7 @@ immich_exporter_collector_duration_seconds{collector="server/about"} 0.01
 immich_exporter_collector_duration_seconds{collector="server/config"} 0.01
 immich_exporter_collector_duration_seconds{collector="server/features"} 0.01
 immich_exporter_collector_duration_seconds{collector="server/storage"} 0.01
+immich_exporter_collector_duration_seconds{collector="server/version"} 0.01
 immich_exporter_collector_duration_seconds{collector="server/version-check"} 0.01
 immich_exporter_collector_duration_seconds{collector="server/version-history"} 0.01
 immich_exporter_collector_duration_seconds{collector="sessions"} 0.01
@@ -214,6 +216,7 @@ immich_exporter_collector_success{collector="assets/state"} 1
 immich_exporter_collector_success{collector="cameras"} 1
 immich_exporter_collector_success{collector="database-backups"} 1
 immich_exporter_collector_success{collector="duplicates"} 1
+immich_exporter_collector_success{collector="futo-backups"} 1
 immich_exporter_collector_success{collector="geo"} 1
 immich_exporter_collector_success{collector="integrity"} 1
 immich_exporter_collector_success{collector="jobs"} 1
@@ -229,6 +232,7 @@ immich_exporter_collector_success{collector="server/about"} 1
 immich_exporter_collector_success{collector="server/config"} 1
 immich_exporter_collector_success{collector="server/features"} 1
 immich_exporter_collector_success{collector="server/storage"} 1
+immich_exporter_collector_success{collector="server/version"} 1
 immich_exporter_collector_success{collector="server/version-check"} 1
 immich_exporter_collector_success{collector="server/version-history"} 1
 immich_exporter_collector_success{collector="sessions"} 1
@@ -250,6 +254,32 @@ immich_exporter_scrape_errors_total 0
 # HELP immich_exporter_up 1 if the last Immich poll fully succeeded.
 # TYPE immich_exporter_up gauge
 immich_exporter_up 1
+# HELP immich_futo_backup_last_duration_seconds Duration of the backup's latest run, in seconds.
+# TYPE immich_futo_backup_last_duration_seconds gauge
+immich_futo_backup_last_duration_seconds{backup="Offsite",backup_id="r1"} 120.5
+# HELP immich_futo_backup_last_status 1 for how the backup's latest finished run ended, 0 for the other outcomes: complete, warn, failed, cancelled, incomplete, or never before the first run.
+# TYPE immich_futo_backup_last_status gauge
+immich_futo_backup_last_status{backup="Basement",backup_id="r2",status="cancelled"} 0
+immich_futo_backup_last_status{backup="Basement",backup_id="r2",status="complete"} 0
+immich_futo_backup_last_status{backup="Basement",backup_id="r2",status="failed"} 0
+immich_futo_backup_last_status{backup="Basement",backup_id="r2",status="incomplete"} 0
+immich_futo_backup_last_status{backup="Basement",backup_id="r2",status="never"} 1
+immich_futo_backup_last_status{backup="Basement",backup_id="r2",status="warn"} 0
+immich_futo_backup_last_status{backup="Offsite",backup_id="r1",status="cancelled"} 0
+immich_futo_backup_last_status{backup="Offsite",backup_id="r1",status="complete"} 1
+immich_futo_backup_last_status{backup="Offsite",backup_id="r1",status="failed"} 0
+immich_futo_backup_last_status{backup="Offsite",backup_id="r1",status="incomplete"} 0
+immich_futo_backup_last_status{backup="Offsite",backup_id="r1",status="never"} 0
+immich_futo_backup_last_status{backup="Offsite",backup_id="r1",status="warn"} 0
+# HELP immich_futo_backup_last_timestamp_seconds Unix time the backup's latest run ended, whatever its outcome.
+# TYPE immich_futo_backup_last_timestamp_seconds gauge
+immich_futo_backup_last_timestamp_seconds{backup="Offsite",backup_id="r1"} 1.79263908e+09
+# HELP immich_futo_backup_size_bytes Size of the backup's repository, in bytes; absent until Immich has measured it.
+# TYPE immich_futo_backup_size_bytes gauge
+immich_futo_backup_size_bytes{backup="Offsite",backup_id="r1"} 5000
+# HELP immich_futo_backups Backups set up in Immich's FUTO Backups, without repositories this server only restores from (Immich 4+).
+# TYPE immich_futo_backups gauge
+immich_futo_backups 2
 # HELP immich_integrity_issues Files flagged by Immich's latest integrity checks, by report type.
 # TYPE immich_integrity_issues gauge
 immich_integrity_issues{type="checksum_mismatch"} 0
@@ -317,7 +347,7 @@ immich_people_unnamed 38
 # HELP immich_people_with_birthdate Number of people with a birth date set.
 # TYPE immich_people_with_birthdate gauge
 immich_people_with_birthdate 1
-# HELP immich_person_assets Assets per person (top-N by asset count).
+# HELP immich_person_assets Assets per person (top-N by asset count), leaving out hidden people.
 # TYPE immich_person_assets gauge
 immich_person_assets{person="(unnamed)",person_id="p2"} 10
 immich_person_assets{person="Alice",person_id="p1"} 10
@@ -336,17 +366,18 @@ immich_places_states 2
 immich_plugins 1
 # HELP immich_server_feature Immich server feature flags (1 enabled, 0 disabled).
 # TYPE immich_server_feature gauge
+immich_server_feature{feature="backups"} 1
 immich_server_feature{feature="facial_recognition"} 0
 immich_server_feature{feature="smart_search"} 1
 # HELP immich_server_info Immich server version and dependency metadata (value is always 1).
 # TYPE immich_server_info gauge
-immich_server_info{build="",exiftool="",ffmpeg="6.0",imagemagick="",libvips="",nodejs="",source_commit="",source_ref="",version="v3.3.4"} 1
+immich_server_info{build="",exiftool="",ffmpeg="6.0",imagemagick="",libvips="",nodejs="",source_commit="",source_ref="",version="v4.0.0"} 1
 # HELP immich_server_initialized 1 if the server has completed first-run initialization.
 # TYPE immich_server_initialized gauge
 immich_server_initialized 1
 # HELP immich_server_latest_version_info Latest Immich release available upstream (value is always 1). Absent while Immich's version check is stale.
 # TYPE immich_server_latest_version_info gauge
-immich_server_latest_version_info{release_version="v3.3.5"} 1
+immich_server_latest_version_info{release_version="v4.0.1"} 1
 # HELP immich_server_licensed 1 if the Immich server has an active license.
 # TYPE immich_server_licensed gauge
 immich_server_licensed 1
@@ -359,7 +390,7 @@ immich_server_onboarded 1
 # HELP immich_server_update_available 1 if a newer Immich release is available upstream. Absent while Immich's version check is stale.
 # TYPE immich_server_update_available gauge
 immich_server_update_available 1
-# HELP immich_server_usage_bytes Total bytes used by all original assets server-wide (admin).
+# HELP immich_server_usage_bytes Size of every user's uploaded originals, in bytes. External libraries, the trash and generated files such as thumbnails and transcoded videos are not counted (admin).
 # TYPE immich_server_usage_bytes gauge
 immich_server_usage_bytes 12000
 # HELP immich_server_version_check_timestamp_seconds Unix time of Immich's latest upstream version check; older than a week counts as stale.
@@ -435,13 +466,17 @@ immich_user_quota_bytes{user="bob",user_id="u2"} 1000
 # TYPE immich_user_quota_unlimited gauge
 immich_user_quota_unlimited{user="admin",user_id="u1"} 1
 immich_user_quota_unlimited{user="bob",user_id="u2"} 0
-# HELP immich_user_storage_bytes Per-user storage usage by asset type, in bytes.
+# HELP immich_user_quota_usage_bytes Per-user bytes counted against the quota, which Immich enforces on uploads. Unlike user_usage_bytes it includes the trash.
+# TYPE immich_user_quota_usage_bytes gauge
+immich_user_quota_usage_bytes{user="admin",user_id="u1"} 12500
+immich_user_quota_usage_bytes{user="bob",user_id="u2"} 950
+# HELP immich_user_storage_bytes Per-user size of the uploaded originals by asset type, in bytes, counted like user_usage_bytes.
 # TYPE immich_user_storage_bytes gauge
 immich_user_storage_bytes{type="IMAGE",user="admin",user_id="u1"} 9000
 immich_user_storage_bytes{type="IMAGE",user="bob",user_id="u2"} 900
 immich_user_storage_bytes{type="VIDEO",user="admin",user_id="u1"} 3000
 immich_user_storage_bytes{type="VIDEO",user="bob",user_id="u2"} 0
-# HELP immich_user_usage_bytes Per-user total storage usage, in bytes.
+# HELP immich_user_usage_bytes Per-user size of the uploaded originals, in bytes, without external libraries, the trash and generated files.
 # TYPE immich_user_usage_bytes gauge
 immich_user_usage_bytes{user="admin",user_id="u1"} 12000
 immich_user_usage_bytes{user="bob",user_id="u2"} 900

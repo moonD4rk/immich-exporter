@@ -90,7 +90,27 @@ func (p *poller) collectMe(ctx context.Context, s *snapshot) error {
 	if err := p.c.Get(ctx, "/users/me", &me); err != nil {
 		return err
 	}
+	p.admin = me.IsAdmin
 	s.health.keyIsAdmin = set(boolf(me.IsAdmin))
+	return nil
+}
+
+// collectVersion reads the running version where no permission is needed, unlike /server/about.
+func (p *poller) collectVersion(ctx context.Context, _ *snapshot) error {
+	var v struct {
+		Major      int  `json:"major"`
+		Minor      int  `json:"minor"`
+		Patch      int  `json:"patch"`
+		Prerelease *int `json:"prerelease"`
+	}
+	if err := p.c.Get(ctx, "/server/version", &v); err != nil {
+		return err
+	}
+	p.version = fmt.Sprintf("%d.%d.%d", v.Major, v.Minor, v.Patch)
+	if v.Prerelease != nil {
+		p.version += fmt.Sprintf("-rc.%d", *v.Prerelease)
+	}
+	p.filter = searchFilter(p.version)
 	return nil
 }
 
@@ -144,7 +164,7 @@ func (p *poller) collectVersionCheck(ctx context.Context, s *snapshot) error {
 		return nil
 	}
 	release, relPre, relOK := parseSemver(vc.ReleaseVersion)
-	running, runPre, runOK := parseSemver(s.server.about.version)
+	running, runPre, runOK := parseSemver(p.version)
 	if relOK && runOK && semverGreater(running, release) {
 		return nil // a release older than the server: the check predates the last upgrade
 	}
@@ -166,12 +186,11 @@ func (p *poller) collectVersionHistory(ctx context.Context, s *snapshot) error {
 	if err := p.c.Get(ctx, "/server/version-history", &history); err != nil {
 		return err
 	}
-	running := strings.TrimPrefix(s.server.about.version, "v")
 	var since time.Time
 	for _, h := range history {
 		t, err := time.Parse(time.RFC3339, h.CreatedAt)
 		// The latest entry wins: a version reinstalled after a downgrade has been running since then.
-		if err == nil && running != "" && strings.TrimPrefix(h.Version, "v") == running && t.After(since) {
+		if err == nil && p.version != "" && strings.TrimPrefix(h.Version, "v") == p.version && t.After(since) {
 			since = t
 		}
 	}
@@ -187,13 +206,17 @@ func (p *poller) collectFeatures(ctx context.Context, s *snapshot) error {
 	var f map[string]bool
 	err := p.c.Get(ctx, "/server/features", &f)
 	if immich.StatusIs(err, 404) {
-		return p.collectFeaturesFromConfig(ctx, s)
+		err = p.collectFeaturesFromConfig(ctx, s)
 	}
 	if err != nil {
 		return err
 	}
 	for k, v := range f {
 		s.server.features[camelToSnake(k)] = boolf(v)
+	}
+	// Immich 4 dropped this switch because FUTO Backups is always there.
+	if _, reported := s.server.features["backups"]; !reported && atLeast(p.version, 4, 0) {
+		s.server.features["backups"] = 1
 	}
 	return nil
 }
@@ -335,6 +358,12 @@ func parseSemver(v string) (parts [3]int, pre, ok bool) {
 		parts[i] = n
 	}
 	return parts, pre, true
+}
+
+// atLeast reports whether a version belongs to the given minor release or a later one; an unknown version does not.
+func atLeast(version string, major, minor int) bool {
+	v, _, ok := parseSemver(version)
+	return ok && !semverGreater([3]int{major, minor}, v)
 }
 
 func semverGreater(a, b [3]int) bool {

@@ -26,7 +26,7 @@ Create the key in Immich under **Account Settings → API Keys**. An admin key w
 | `--immich.port` | `IMMICH_PORT` | `2283` | Immich server port |
 | `--immich.token-file` | `IMMICH_API_TOKEN_FILE` | — | File holding the API key, such as a mounted secret |
 | `--scrape-interval` | `SCRAPE_INTERVAL` | `2m` | How often the cheap counts refresh |
-| `--breakdown-interval` | `BREAKDOWN_INTERVAL` | `15m` | How often cameras, places, people, duplicates and stacks refresh |
+| `--breakdown-interval` | `BREAKDOWN_INTERVAL` | `15m` | How often the heavier breakdowns refresh: cameras, places, people, duplicates, stacks, external libraries, file sizes, asset states per user and FUTO backups |
 | `--request-timeout` | `REQUEST_TIMEOUT` | `20s` | Timeout of each API request |
 | `--collect.camera` | `COLLECT_CAMERA` | `true` | Camera make, model and lens breakdowns |
 | `--collect.geo` | `COLLECT_GEO` | `true` | Countries and cities, from `/map/markers` |
@@ -34,7 +34,7 @@ Create the key in Immich under **Account Settings → API Keys**. An admin key w
 | `--collect.people` | `COLLECT_PEOPLE` | `false` | Asset counts per person, at one API call per person |
 | `--collect.heavy` | `COLLECT_HEAVY` | `true` | Duplicates and stacks, which list the whole library |
 | `--topn` | `TOPN` | `25` | Series cap for the model, lens, person and album breakdowns |
-| `--fanout.limit` | `FANOUT_LIMIT` | `200` | Skip a breakdown with more distinct values than this |
+| `--fanout.limit` | `FANOUT_LIMIT` | `200` | Leave out a camera or per-user breakdown with more values than this, and count assets for at most this many people |
 | `--fanout.concurrency` | `FANOUT_CONCURRENCY` | `8` | Concurrent fan-out requests |
 | `--geo.city-limit` | `GEO_CITY_LIMIT` | `200` | Cities kept in `immich_assets_by_city`; the rest sum into `other` (`0` keeps all) |
 | `--web.listen-address` | — | `:8000` | Address to listen on |

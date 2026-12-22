@@ -46,9 +46,12 @@ type poller struct {
 	// unavailable holds the collectors last refused for permission or missing
 	// on the server, so that state is logged once rather than every poll.
 	unavailable map[string]bool
+	overLimit   map[string]bool // the breakdowns FanoutLimit leaves out, logged once for the same reason
 
-	// filter is whether the server polled reads StatisticsSearchDto.filter; an older one would count every asset.
-	filter bool
+	// What the server and the key are outlasts a poll that can't read it: a blip must not switch what gets counted.
+	version string
+	filter  bool // whether the server reads StatisticsSearchDto.filter; an older one would count every asset
+	admin   bool
 }
 
 // collectFunc fills its part of a snapshot from the Immich API.
@@ -165,8 +168,8 @@ func (p *poller) poll(parent context.Context) {
 		p.finish(s, start, r.hardErrs)
 		return
 	}
+	r.hard("server/version", p.collectVersion)
 	r.hard("server/about", p.collectAbout)
-	p.filter = searchFilter(s.server.about.version)
 	r.soft("server/version-check", p.collectVersionCheck)
 	r.soft("server/version-history", p.collectVersionHistory)
 	r.soft("server/features", p.collectFeatures)
@@ -187,10 +190,9 @@ func (p *poller) poll(parent context.Context) {
 		return peopleErr
 	})
 
-	admin := s.health.keyIsAdmin.v == 1
-	p.refreshBreakdowns(ctx, s, p.breakdowns(people, peopleErr, admin))
+	p.refreshBreakdowns(ctx, s, p.breakdowns(people, peopleErr))
 
-	if admin {
+	if p.admin {
 		r.soft("admin/users", p.collectUsers)
 		r.hard("jobs", p.collectJobs)
 		r.soft("integrity", p.collectIntegrity)
@@ -204,7 +206,6 @@ func (p *poller) poll(parent context.Context) {
 
 	r.soft("tags", p.collectTags)
 	r.soft("memories", p.collectMemories)
-	r.soft("libraries", p.collectLibraries)
 	r.soft("api-keys", p.collectAPIKeys)
 	r.soft("sessions", p.collectSessions)
 	r.soft("notifications", p.collectNotifications)
@@ -232,7 +233,7 @@ type breakdown struct {
 	carry   func(to, from *snapshot)
 }
 
-func (p *poller) breakdowns(people []person, peopleErr error, admin bool) []breakdown {
+func (p *poller) breakdowns(people []person, peopleErr error) []breakdown {
 	var bs []breakdown
 	add := func(enabled bool, name string, collect collectFunc, carry func(to, from *snapshot)) {
 		if enabled {
@@ -255,9 +256,17 @@ func (p *poller) breakdowns(people []person, peopleErr error, admin bool) []brea
 		t, f := &to.content, &from.content
 		t.stacks, t.stackedAssets, t.stacksOK = f.stacks, f.stackedAssets, f.stacksOK
 	})
+	add(true, "libraries", p.collectLibraries, func(to, from *snapshot) {
+		t, f := &to.content, &from.content
+		t.libraries, t.perLibrary, t.perLibraryBytes = f.libraries, f.perLibrary, f.perLibraryBytes
+	})
 	add(p.filter, "assets/metadata", p.collectMetadata, func(to, from *snapshot) { to.metadata = from.metadata })
-	add(admin, "admin/users/statistics", p.collectUserAssets, func(to, from *snapshot) {
+	add(p.admin, "admin/users/statistics", p.collectUserAssets, func(to, from *snapshot) {
 		to.users.assets, to.assets.locked = from.users.assets, from.assets.locked
+	})
+	// Listing the repositories makes Immich ask FUTO's cloud, which every poll should not.
+	add(p.admin && atLeast(p.version, 4, 0), "futo-backups", p.collectFutoBackups, func(to, from *snapshot) {
+		to.ops.futoBackups, to.ops.futoOK = from.ops.futoBackups, from.ops.futoOK
 	})
 	return bs
 }
@@ -272,8 +281,9 @@ func (p *poller) refreshBreakdowns(ctx context.Context, s *snapshot, bs []breakd
 	for _, b := range bs {
 		last, ran := p.bd.health.collectors[b.name]
 		failed := ran && !last.ok && !last.refused
-		if due || (failed && !p.retried) {
-			retrying = retrying || !due
+		// One that never ran joined late: the refresh came before the exporter knew the server's version or the key's role.
+		if due || !ran || (failed && !p.retried) {
+			retrying = retrying || (failed && !due)
 			fresh := newSnapshot()
 			(&pollRun{p: p, ctx: ctx, s: fresh}).soft(b.name, b.collect)
 			b.carry(p.bd, fresh)
@@ -286,6 +296,19 @@ func (p *poller) refreshBreakdowns(ctx context.Context, s *snapshot, bs []breakd
 	}
 	p.retried = p.retried || retrying
 	maps.Copy(s.health.collectors, p.bd.health.collectors)
+}
+
+// skipped reports whether a breakdown over n values exceeds FanoutLimit and is left out.
+func (p *poller) skipped(breakdown string, n int) bool {
+	over := n > p.cfg.FanoutLimit
+	if over && !p.overLimit[breakdown] {
+		slog.Warn("breakdown left out: more values than the fan-out limit", "breakdown", breakdown, "values", n, "limit", p.cfg.FanoutLimit)
+	}
+	if p.overLimit == nil {
+		p.overLimit = map[string]bool{}
+	}
+	p.overLimit[breakdown] = over
+	return over
 }
 
 // --- helpers ---

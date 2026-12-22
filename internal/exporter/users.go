@@ -2,7 +2,6 @@ package exporter
 
 import (
 	"context"
-	"log/slog"
 	"sync/atomic"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -27,6 +26,7 @@ type userAssets struct {
 type usersSnap struct {
 	byStatus, byRole map[string]float64
 	ok               bool
+	quotaUsage       []labeledVal
 	perUser          []userStat
 	assets           []userAssets
 }
@@ -37,9 +37,10 @@ var (
 	dUsersByRole = groupUsers.desc("users_by_role", "Number of users by role.", "role")
 	dUserPhotos  = groupUsers.desc("user_photos", "Per-user photo count.", "user_id", "user")
 	dUserVideos  = groupUsers.desc("user_videos", "Per-user video count.", "user_id", "user")
-	dUserUsage   = groupUsers.desc("user_usage_bytes", "Per-user total storage usage, in bytes.", "user_id", "user")
-	dUserStorage = groupUsers.desc("user_storage_bytes", "Per-user storage usage by asset type, in bytes.", "user_id", "user", "type")
+	dUserUsage   = groupUsers.desc("user_usage_bytes", "Per-user size of the uploaded originals, in bytes, without external libraries, the trash and generated files.", "user_id", "user")
+	dUserStorage = groupUsers.desc("user_storage_bytes", "Per-user size of the uploaded originals by asset type, in bytes, counted like user_usage_bytes.", "user_id", "user", "type")
 	dUserQuota   = groupUsers.desc("user_quota_bytes", "Per-user storage quota in bytes (omitted when unlimited).", "user_id", "user")
+	dQuotaUsage  = groupUsers.desc("user_quota_usage_bytes", "Per-user bytes counted against the quota, which Immich enforces on uploads. Unlike user_usage_bytes it includes the trash.", "user_id", "user")
 	dUserUnlim   = groupUsers.desc("user_quota_unlimited", "1 if the user has no storage quota (unlimited).", "user_id", "user")
 
 	dUserFavorite = groupUsers.desc("user_assets_favorite", "Per-user favourited assets (admin).", "user_id", "user")
@@ -50,8 +51,11 @@ var (
 
 func (p *poller) collectUsers(ctx context.Context, s *snapshot) error {
 	var users []struct {
-		Status  string `json:"status"`
-		IsAdmin bool   `json:"isAdmin"`
+		ID         string   `json:"id"`
+		Name       string   `json:"name"`
+		Status     string   `json:"status"`
+		IsAdmin    bool     `json:"isAdmin"`
+		QuotaUsage *float64 `json:"quotaUsageInBytes"`
 	}
 	if err := p.c.Get(ctx, "/admin/users?withDeleted=true", &users); err != nil {
 		return err
@@ -67,6 +71,9 @@ func (p *poller) collectUsers(ctx context.Context, s *snapshot) error {
 			s.users.byRole["admin"]++
 		} else {
 			s.users.byRole["user"]++
+		}
+		if u.QuotaUsage != nil {
+			s.users.quotaUsage = append(s.users.quotaUsage, labeledVal{id: u.ID, name: u.Name, value: *u.QuotaUsage})
 		}
 	}
 	return nil
@@ -94,8 +101,7 @@ func (p *poller) collectUserAssets(ctx context.Context, s *snapshot) error {
 	if err := p.c.Get(ctx, "/admin/users", &users); err != nil {
 		return err
 	}
-	if len(users) > p.cfg.FanoutLimit {
-		slog.Warn("per-user asset states skipped: too many users", "users", len(users), "limit", p.cfg.FanoutLimit)
+	if p.skipped("admin/users/statistics", len(users)) {
 		return nil
 	}
 	var failed atomic.Pointer[error]
@@ -133,6 +139,9 @@ func emitUsers(ch chan<- prometheus.Metric, s *snapshot) {
 		for r, v := range u.byRole {
 			emit(ch, dUsersByRole, v, r)
 		}
+	}
+	for _, q := range u.quotaUsage {
+		emit(ch, dQuotaUsage, q.value, q.id, q.name)
 	}
 	for _, us := range u.perUser {
 		emit(ch, dUserPhotos, us.photos, us.id, us.name)

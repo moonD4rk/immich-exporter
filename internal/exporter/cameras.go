@@ -59,8 +59,7 @@ func (p *poller) fanout(ctx context.Context, values []string, field string, n in
 	if len(values) == 0 {
 		return nil, nil
 	}
-	if len(values) > p.cfg.FanoutLimit {
-		slog.Warn("fanout skipped: too many distinct values", "field", field, "values", len(values), "limit", p.cfg.FanoutLimit)
+	if p.skipped("cameras/"+field, len(values)) {
 		return nil, nil
 	}
 	type kv struct {
