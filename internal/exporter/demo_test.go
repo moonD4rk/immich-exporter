@@ -484,7 +484,7 @@ func demoAlbumsAt(s *snapshot, home, trip float64) {
 	a.owned, a.shared, a.notShared, a.statsOK = shared+private-3, shared, private, true
 	a.sharedCount, a.privateCount, a.ok = shared, private, true
 	a.assetsTotal = math.Round(1.35 * inTop)
-	a.empty, a.withSharedLink = 2, links
+	a.empty, a.withSharedLink, a.pinned = 2, links, set(4)
 	a.assetsMax, a.assetsAvg = top[0].value, math.Round(a.assetsTotal/(shared+private))
 	sl := &a.sharedLinks
 	sl.byType["ALBUM"], sl.byType["INDIVIDUAL"] = links+1, 3

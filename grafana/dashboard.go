@@ -685,6 +685,7 @@ func more(l *layout) {
 			latest("max(immich_tags)", "Tags"),
 			latest("max(immich_tags_root)", "Top-level tags"),
 			latest("max(immich_memories)", "Memories"),
+			latest("max(immich_albums_pinned)", "Pinned albums"),
 			latest("max(immich_duplicate_sets)", "Duplicate groups"),
 			latest("max(immich_duplicate_assets)", "Duplicate assets"),
 			latest("max(immich_stacks)", "Stacks"),

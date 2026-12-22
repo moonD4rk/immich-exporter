@@ -347,8 +347,8 @@ func immichMux(isAdmin bool) *http.ServeMux {
 	})
 	mux.HandleFunc("GET /albums", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, []map[string]any{
-			{"id": "a1", "albumName": "Trips", "shared": true, "assetCount": 500, "hasSharedLink": true},
-			{"id": "a2", "albumName": "Family", "shared": false, "assetCount": 0, "hasSharedLink": false},
+			{"id": "a1", "albumName": "Trips", "shared": true, "assetCount": 500, "hasSharedLink": true, "isPinned": true},
+			{"id": "a2", "albumName": "Family", "shared": false, "assetCount": 0, "hasSharedLink": false, "isPinned": false},
 		})
 	})
 	mux.HandleFunc("GET /albums/statistics", func(w http.ResponseWriter, _ *http.Request) {
@@ -487,6 +487,7 @@ func TestPollAdmin(t *testing.T) {
 	eq("users deleted", s.users.byStatus["deleted"], 1)
 	eq("albums shared", s.albums.sharedCount, 1)
 	eq("albums empty", s.albums.empty, 1)
+	eq("albums pinned", s.albums.pinned.v, 1)
 	eq("album max", s.albums.assetsMax, 500)
 	eq("sharedLinks ALBUM", s.albums.sharedLinks.byType["ALBUM"], 1)
 	eq("sharedLinks expired", s.albums.sharedLinks.expired, 1)

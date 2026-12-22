@@ -24,6 +24,9 @@ immich_albums_not_shared 1
 # HELP immich_albums_owned Number of albums owned by the API key user.
 # TYPE immich_albums_owned gauge
 immich_albums_owned 2
+# HELP immich_albums_pinned Number of pinned albums (Immich 4+).
+# TYPE immich_albums_pinned gauge
+immich_albums_pinned 1
 # HELP immich_albums_shared Number of albums shared (from /albums/statistics).
 # TYPE immich_albums_shared gauge
 immich_albums_shared 1
@@ -252,7 +255,7 @@ immich_exporter_up 1
 immich_integrity_issues{type="checksum_mismatch"} 0
 immich_integrity_issues{type="missing_file"} 2
 immich_integrity_issues{type="untracked_file"} 5
-# HELP immich_job_queue Jobs in each queue by state.
+# HELP immich_job_queue Jobs in each queue by state. Before Immich 4, a job that threw an error counted as completed, not failed.
 # TYPE immich_job_queue gauge
 immich_job_queue{queue="smartSearch",state="active"} 1
 immich_job_queue{queue="smartSearch",state="completed"} 5

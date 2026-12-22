@@ -20,7 +20,7 @@ curl -sf "$vm/api/v1/admin/tsdb/delete_series" --data-urlencode 'match[]={job="i
 DEMO_METRICS="$tmp/demo.prom" go test ./internal/exporter -run '^TestDemoMetrics$' -count=1 >/dev/null
 curl -sf --data-binary "@$tmp/demo.prom" \
   "$vm/api/v1/import/prometheus?extra_label=job=immich-exporter&extra_label=instance=immich-exporter:8000"
-curl -sf "$vm/internal/force_flush"
+curl -sf -X POST "$vm/internal/force_flush"
 
 # load imports dashboard file $1 as uid $2, narrowed by the jq filter $3.
 load() {
