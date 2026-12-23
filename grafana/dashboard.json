@@ -6660,7 +6660,7 @@
                   "placement": {
                     "bottom": 39.75,
                     "left": 17.6,
-                    "right": 68.80000000000001,
+                    "right": 68.8,
                     "top": 39.75
                   },
                   "type": "rectangle"
@@ -6694,7 +6694,7 @@
                   "placement": {
                     "bottom": 50.25,
                     "left": 17.6,
-                    "right": 68.80000000000001,
+                    "right": 68.8,
                     "top": 40.75
                   },
                   "type": "text"
@@ -6729,7 +6729,7 @@
                   "placement": {
                     "bottom": 40.75,
                     "left": 17.6,
-                    "right": 68.80000000000001,
+                    "right": 68.8,
                     "top": 49.25
                   },
                   "type": "text"
@@ -6822,7 +6822,7 @@
                   "placement": {
                     "bottom": 39.75,
                     "left": 34.2,
-                    "right": 52.199999999999996,
+                    "right": 52.2,
                     "top": 39.75
                   },
                   "type": "rectangle"
@@ -6856,7 +6856,7 @@
                   "placement": {
                     "bottom": 50.25,
                     "left": 34.2,
-                    "right": 52.199999999999996,
+                    "right": 52.2,
                     "top": 40.75
                   },
                   "type": "text"
@@ -6891,7 +6891,7 @@
                   "placement": {
                     "bottom": 40.75,
                     "left": 34.2,
-                    "right": 52.199999999999996,
+                    "right": 52.2,
                     "top": 49.25
                   },
                   "type": "text"
@@ -7154,8 +7154,8 @@
                   "name": "Thumbnails",
                   "placement": {
                     "bottom": 39.75,
-                    "left": 50.800000000000004,
-                    "right": 35.599999999999994,
+                    "left": 50.8,
+                    "right": 35.6,
                     "top": 39.75
                   },
                   "type": "rectangle"
@@ -7188,8 +7188,8 @@
                   "name": "Thumbnails label",
                   "placement": {
                     "bottom": 50.25,
-                    "left": 50.800000000000004,
-                    "right": 35.599999999999994,
+                    "left": 50.8,
+                    "right": 35.6,
                     "top": 40.75
                   },
                   "type": "text"
@@ -7223,8 +7223,8 @@
                   "name": "Thumbnails backlog",
                   "placement": {
                     "bottom": 40.75,
-                    "left": 50.800000000000004,
-                    "right": 35.599999999999994,
+                    "left": 50.8,
+                    "right": 35.6,
                     "top": 49.25
                   },
                   "type": "text"
@@ -7317,7 +7317,7 @@
                   "placement": {
                     "bottom": 76.5,
                     "left": 67.4,
-                    "right": 18.999999999999993,
+                    "right": 19,
                     "top": 3
                   },
                   "type": "rectangle"
@@ -7351,7 +7351,7 @@
                   "placement": {
                     "bottom": 87,
                     "left": 67.4,
-                    "right": 18.999999999999993,
+                    "right": 19,
                     "top": 4
                   },
                   "type": "text"
@@ -7386,7 +7386,7 @@
                   "placement": {
                     "bottom": 77.5,
                     "left": 67.4,
-                    "right": 18.999999999999993,
+                    "right": 19,
                     "top": 12.5
                   },
                   "type": "text"
@@ -7479,7 +7479,7 @@
                   "placement": {
                     "bottom": 52,
                     "left": 67.4,
-                    "right": 18.999999999999993,
+                    "right": 19,
                     "top": 27.5
                   },
                   "type": "rectangle"
@@ -7513,7 +7513,7 @@
                   "placement": {
                     "bottom": 62.5,
                     "left": 67.4,
-                    "right": 18.999999999999993,
+                    "right": 19,
                     "top": 28.5
                   },
                   "type": "text"
@@ -7548,7 +7548,7 @@
                   "placement": {
                     "bottom": 53,
                     "left": 67.4,
-                    "right": 18.999999999999993,
+                    "right": 19,
                     "top": 37
                   },
                   "type": "text"
@@ -7582,7 +7582,7 @@
                   "placement": {
                     "bottom": 27.5,
                     "left": 67.4,
-                    "right": 18.999999999999993,
+                    "right": 19,
                     "top": 52
                   },
                   "type": "rectangle"
@@ -7616,7 +7616,7 @@
                   "placement": {
                     "bottom": 38,
                     "left": 67.4,
-                    "right": 18.999999999999993,
+                    "right": 19,
                     "top": 53
                   },
                   "type": "text"
@@ -7651,7 +7651,7 @@
                   "placement": {
                     "bottom": 28.5,
                     "left": 67.4,
-                    "right": 18.999999999999993,
+                    "right": 19,
                     "top": 61.5
                   },
                   "type": "text"
@@ -7685,7 +7685,7 @@
                   "placement": {
                     "bottom": 3,
                     "left": 67.4,
-                    "right": 18.999999999999993,
+                    "right": 19,
                     "top": 76.5
                   },
                   "type": "rectangle"
@@ -7719,7 +7719,7 @@
                   "placement": {
                     "bottom": 13.5,
                     "left": 67.4,
-                    "right": 18.999999999999993,
+                    "right": 19,
                     "top": 77.5
                   },
                   "type": "text"
@@ -7754,7 +7754,7 @@
                   "placement": {
                     "bottom": 4,
                     "left": 67.4,
-                    "right": 18.999999999999993,
+                    "right": 19,
                     "top": 86
                   },
                   "type": "text"
@@ -7788,7 +7788,7 @@
                   "placement": {
                     "bottom": 76.5,
                     "left": 84,
-                    "right": 2.4000000000000004,
+                    "right": 2.4,
                     "top": 3
                   },
                   "type": "rectangle"
@@ -7822,7 +7822,7 @@
                   "placement": {
                     "bottom": 87,
                     "left": 84,
-                    "right": 2.4000000000000004,
+                    "right": 2.4,
                     "top": 4
                   },
                   "type": "text"
@@ -7857,7 +7857,7 @@
                   "placement": {
                     "bottom": 77.5,
                     "left": 84,
-                    "right": 2.4000000000000004,
+                    "right": 2.4,
                     "top": 12.5
                   },
                   "type": "text"
@@ -7891,7 +7891,7 @@
                   "placement": {
                     "bottom": 52,
                     "left": 84,
-                    "right": 2.4000000000000004,
+                    "right": 2.4,
                     "top": 27.5
                   },
                   "type": "rectangle"
@@ -7925,7 +7925,7 @@
                   "placement": {
                     "bottom": 62.5,
                     "left": 84,
-                    "right": 2.4000000000000004,
+                    "right": 2.4,
                     "top": 28.5
                   },
                   "type": "text"
@@ -7960,7 +7960,7 @@
                   "placement": {
                     "bottom": 53,
                     "left": 84,
-                    "right": 2.4000000000000004,
+                    "right": 2.4,
                     "top": 37
                   },
                   "type": "text"
@@ -9809,7 +9809,7 @@
                   },
                   "name": "Search mark",
                   "placement": {
-                    "bottom": 83.33333333333333,
+                    "bottom": 83.33,
                     "left": 0,
                     "right": 96,
                     "top": 0
@@ -9847,9 +9847,9 @@
                   },
                   "name": "Search",
                   "placement": {
-                    "bottom": 83.33333333333333,
+                    "bottom": 83.33,
                     "left": 4.5,
-                    "right": 66.66666666666666,
+                    "right": 66.67,
                     "top": 0
                   },
                   "type": "text"
@@ -9886,10 +9886,10 @@
                   },
                   "name": "Smart search mark",
                   "placement": {
-                    "bottom": 66.66666666666666,
+                    "bottom": 66.67,
                     "left": 0,
                     "right": 96,
-                    "top": 16.666666666666668
+                    "top": 16.67
                   },
                   "type": "text"
                 },
@@ -9924,10 +9924,10 @@
                   },
                   "name": "Smart search",
                   "placement": {
-                    "bottom": 66.66666666666666,
+                    "bottom": 66.67,
                     "left": 4.5,
-                    "right": 66.66666666666666,
-                    "top": 16.666666666666668
+                    "right": 66.67,
+                    "top": 16.67
                   },
                   "type": "text"
                 },
@@ -9963,10 +9963,10 @@
                   },
                   "name": "OCR mark",
                   "placement": {
-                    "bottom": 49.999999999999986,
+                    "bottom": 50,
                     "left": 0,
                     "right": 96,
-                    "top": 33.333333333333336
+                    "top": 33.33
                   },
                   "type": "text"
                 },
@@ -10001,10 +10001,10 @@
                   },
                   "name": "OCR",
                   "placement": {
-                    "bottom": 49.999999999999986,
+                    "bottom": 50,
                     "left": 4.5,
-                    "right": 66.66666666666666,
-                    "top": 33.333333333333336
+                    "right": 66.67,
+                    "top": 33.33
                   },
                   "type": "text"
                 },
@@ -10040,7 +10040,7 @@
                   },
                   "name": "Facial recognition mark",
                   "placement": {
-                    "bottom": 33.33333333333333,
+                    "bottom": 33.33,
                     "left": 0,
                     "right": 96,
                     "top": 50
@@ -10078,9 +10078,9 @@
                   },
                   "name": "Facial recognition",
                   "placement": {
-                    "bottom": 33.33333333333333,
+                    "bottom": 33.33,
                     "left": 4.5,
-                    "right": 66.66666666666666,
+                    "right": 66.67,
                     "top": 50
                   },
                   "type": "text"
@@ -10117,10 +10117,10 @@
                   },
                   "name": "Import faces mark",
                   "placement": {
-                    "bottom": 16.66666666666666,
+                    "bottom": 16.67,
                     "left": 0,
                     "right": 96,
-                    "top": 66.66666666666667
+                    "top": 66.67
                   },
                   "type": "text"
                 },
@@ -10155,10 +10155,10 @@
                   },
                   "name": "Import faces",
                   "placement": {
-                    "bottom": 16.66666666666666,
+                    "bottom": 16.67,
                     "left": 4.5,
-                    "right": 66.66666666666666,
-                    "top": 66.66666666666667
+                    "right": 66.67,
+                    "top": 66.67
                   },
                   "type": "text"
                 },
@@ -10194,10 +10194,10 @@
                   },
                   "name": "Duplicates mark",
                   "placement": {
-                    "bottom": -7.105427357601002e-15,
+                    "bottom": 0,
                     "left": 0,
                     "right": 96,
-                    "top": 83.33333333333334
+                    "top": 83.33
                   },
                   "type": "text"
                 },
@@ -10232,10 +10232,10 @@
                   },
                   "name": "Duplicates",
                   "placement": {
-                    "bottom": -7.105427357601002e-15,
+                    "bottom": 0,
                     "left": 4.5,
-                    "right": 66.66666666666666,
-                    "top": 83.33333333333334
+                    "right": 66.67,
+                    "top": 83.33
                   },
                   "type": "text"
                 },
@@ -10271,9 +10271,9 @@
                   },
                   "name": "Map mark",
                   "placement": {
-                    "bottom": 83.33333333333333,
-                    "left": 33.333333333333336,
-                    "right": 62.66666666666666,
+                    "bottom": 83.33,
+                    "left": 33.33,
+                    "right": 62.67,
                     "top": 0
                   },
                   "type": "text"
@@ -10309,9 +10309,9 @@
                   },
                   "name": "Map",
                   "placement": {
-                    "bottom": 83.33333333333333,
-                    "left": 37.833333333333336,
-                    "right": 33.33333333333333,
+                    "bottom": 83.33,
+                    "left": 37.83,
+                    "right": 33.33,
                     "top": 0
                   },
                   "type": "text"
@@ -10348,10 +10348,10 @@
                   },
                   "name": "Geocoding mark",
                   "placement": {
-                    "bottom": 66.66666666666666,
-                    "left": 33.333333333333336,
-                    "right": 62.66666666666666,
-                    "top": 16.666666666666668
+                    "bottom": 66.67,
+                    "left": 33.33,
+                    "right": 62.67,
+                    "top": 16.67
                   },
                   "type": "text"
                 },
@@ -10386,10 +10386,10 @@
                   },
                   "name": "Geocoding",
                   "placement": {
-                    "bottom": 66.66666666666666,
-                    "left": 37.833333333333336,
-                    "right": 33.33333333333333,
-                    "top": 16.666666666666668
+                    "bottom": 66.67,
+                    "left": 37.83,
+                    "right": 33.33,
+                    "top": 16.67
                   },
                   "type": "text"
                 },
@@ -10425,10 +10425,10 @@
                   },
                   "name": "Trash mark",
                   "placement": {
-                    "bottom": 49.999999999999986,
-                    "left": 33.333333333333336,
-                    "right": 62.66666666666666,
-                    "top": 33.333333333333336
+                    "bottom": 50,
+                    "left": 33.33,
+                    "right": 62.67,
+                    "top": 33.33
                   },
                   "type": "text"
                 },
@@ -10463,10 +10463,10 @@
                   },
                   "name": "Trash",
                   "placement": {
-                    "bottom": 49.999999999999986,
-                    "left": 37.833333333333336,
-                    "right": 33.33333333333333,
-                    "top": 33.333333333333336
+                    "bottom": 50,
+                    "left": 37.83,
+                    "right": 33.33,
+                    "top": 33.33
                   },
                   "type": "text"
                 },
@@ -10502,9 +10502,9 @@
                   },
                   "name": "Sidecar files mark",
                   "placement": {
-                    "bottom": 33.33333333333333,
-                    "left": 33.333333333333336,
-                    "right": 62.66666666666666,
+                    "bottom": 33.33,
+                    "left": 33.33,
+                    "right": 62.67,
                     "top": 50
                   },
                   "type": "text"
@@ -10540,9 +10540,9 @@
                   },
                   "name": "Sidecar files",
                   "placement": {
-                    "bottom": 33.33333333333333,
-                    "left": 37.833333333333336,
-                    "right": 33.33333333333333,
+                    "bottom": 33.33,
+                    "left": 37.83,
+                    "right": 33.33,
                     "top": 50
                   },
                   "type": "text"
@@ -10579,10 +10579,10 @@
                   },
                   "name": "Live transcoding mark",
                   "placement": {
-                    "bottom": 16.66666666666666,
-                    "left": 33.333333333333336,
-                    "right": 62.66666666666666,
-                    "top": 66.66666666666667
+                    "bottom": 16.67,
+                    "left": 33.33,
+                    "right": 62.67,
+                    "top": 66.67
                   },
                   "type": "text"
                 },
@@ -10617,10 +10617,10 @@
                   },
                   "name": "Live transcoding",
                   "placement": {
-                    "bottom": 16.66666666666666,
-                    "left": 37.833333333333336,
-                    "right": 33.33333333333333,
-                    "top": 66.66666666666667
+                    "bottom": 16.67,
+                    "left": 37.83,
+                    "right": 33.33,
+                    "top": 66.67
                   },
                   "type": "text"
                 },
@@ -10656,10 +10656,10 @@
                   },
                   "name": "FUTO Backups mark",
                   "placement": {
-                    "bottom": -7.105427357601002e-15,
-                    "left": 33.333333333333336,
-                    "right": 62.66666666666666,
-                    "top": 83.33333333333334
+                    "bottom": 0,
+                    "left": 33.33,
+                    "right": 62.67,
+                    "top": 83.33
                   },
                   "type": "text"
                 },
@@ -10694,10 +10694,10 @@
                   },
                   "name": "FUTO Backups",
                   "placement": {
-                    "bottom": -7.105427357601002e-15,
-                    "left": 37.833333333333336,
-                    "right": 33.33333333333333,
-                    "top": 83.33333333333334
+                    "bottom": 0,
+                    "left": 37.83,
+                    "right": 33.33,
+                    "top": 83.33
                   },
                   "type": "text"
                 },
@@ -10733,9 +10733,9 @@
                   },
                   "name": "Password login mark",
                   "placement": {
-                    "bottom": 83.33333333333333,
-                    "left": 66.66666666666667,
-                    "right": 29.33333333333333,
+                    "bottom": 83.33,
+                    "left": 66.67,
+                    "right": 29.33,
                     "top": 0
                   },
                   "type": "text"
@@ -10771,9 +10771,9 @@
                   },
                   "name": "Password login",
                   "placement": {
-                    "bottom": 83.33333333333333,
-                    "left": 71.16666666666667,
-                    "right": -7.105427357601002e-15,
+                    "bottom": 83.33,
+                    "left": 71.17,
+                    "right": 0,
                     "top": 0
                   },
                   "type": "text"
@@ -10810,10 +10810,10 @@
                   },
                   "name": "OAuth mark",
                   "placement": {
-                    "bottom": 66.66666666666666,
-                    "left": 66.66666666666667,
-                    "right": 29.33333333333333,
-                    "top": 16.666666666666668
+                    "bottom": 66.67,
+                    "left": 66.67,
+                    "right": 29.33,
+                    "top": 16.67
                   },
                   "type": "text"
                 },
@@ -10848,10 +10848,10 @@
                   },
                   "name": "OAuth",
                   "placement": {
-                    "bottom": 66.66666666666666,
-                    "left": 71.16666666666667,
-                    "right": -7.105427357601002e-15,
-                    "top": 16.666666666666668
+                    "bottom": 66.67,
+                    "left": 71.17,
+                    "right": 0,
+                    "top": 16.67
                   },
                   "type": "text"
                 },
@@ -10887,10 +10887,10 @@
                   },
                   "name": "OAuth auto launch mark",
                   "placement": {
-                    "bottom": 49.999999999999986,
-                    "left": 66.66666666666667,
-                    "right": 29.33333333333333,
-                    "top": 33.333333333333336
+                    "bottom": 50,
+                    "left": 66.67,
+                    "right": 29.33,
+                    "top": 33.33
                   },
                   "type": "text"
                 },
@@ -10925,10 +10925,10 @@
                   },
                   "name": "OAuth auto launch",
                   "placement": {
-                    "bottom": 49.999999999999986,
-                    "left": 71.16666666666667,
-                    "right": -7.105427357601002e-15,
-                    "top": 33.333333333333336
+                    "bottom": 50,
+                    "left": 71.17,
+                    "right": 0,
+                    "top": 33.33
                   },
                   "type": "text"
                 },
@@ -10964,9 +10964,9 @@
                   },
                   "name": "Email mark",
                   "placement": {
-                    "bottom": 33.33333333333333,
-                    "left": 66.66666666666667,
-                    "right": 29.33333333333333,
+                    "bottom": 33.33,
+                    "left": 66.67,
+                    "right": 29.33,
                     "top": 50
                   },
                   "type": "text"
@@ -11002,9 +11002,9 @@
                   },
                   "name": "Email",
                   "placement": {
-                    "bottom": 33.33333333333333,
-                    "left": 71.16666666666667,
-                    "right": -7.105427357601002e-15,
+                    "bottom": 33.33,
+                    "left": 71.17,
+                    "right": 0,
                     "top": 50
                   },
                   "type": "text"
@@ -11041,10 +11041,10 @@
                   },
                   "name": "Config file mark",
                   "placement": {
-                    "bottom": 16.66666666666666,
-                    "left": 66.66666666666667,
-                    "right": 29.33333333333333,
-                    "top": 66.66666666666667
+                    "bottom": 16.67,
+                    "left": 66.67,
+                    "right": 29.33,
+                    "top": 66.67
                   },
                   "type": "text"
                 },
@@ -11079,10 +11079,10 @@
                   },
                   "name": "Config file",
                   "placement": {
-                    "bottom": 16.66666666666666,
-                    "left": 71.16666666666667,
-                    "right": -7.105427357601002e-15,
-                    "top": 66.66666666666667
+                    "bottom": 16.67,
+                    "left": 71.17,
+                    "right": 0,
+                    "top": 66.67
                   },
                   "type": "text"
                 },
@@ -11118,10 +11118,10 @@
                   },
                   "name": "Licensed mark",
                   "placement": {
-                    "bottom": -7.105427357601002e-15,
-                    "left": 66.66666666666667,
-                    "right": 29.33333333333333,
-                    "top": 83.33333333333334
+                    "bottom": 0,
+                    "left": 66.67,
+                    "right": 29.33,
+                    "top": 83.33
                   },
                   "type": "text"
                 },
@@ -11156,10 +11156,10 @@
                   },
                   "name": "Licensed",
                   "placement": {
-                    "bottom": -7.105427357601002e-15,
-                    "left": 71.16666666666667,
-                    "right": -7.105427357601002e-15,
-                    "top": 83.33333333333334
+                    "bottom": 0,
+                    "left": 71.17,
+                    "right": 0,
+                    "top": 83.33
                   },
                   "type": "text"
                 }

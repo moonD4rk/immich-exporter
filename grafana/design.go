@@ -3,6 +3,7 @@ package grafana
 import (
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 )
@@ -462,9 +463,14 @@ func pinned(left, up, width, height float64) obj {
 func scaled(left, top, width, height float64) obj {
 	return obj{
 		"constraint": obj{"horizontal": "scale", "vertical": "scale"},
-		"placement":  obj{"left": left, "top": top, "right": 100 - left - width, "bottom": 100 - top - height},
+		"placement": obj{
+			"left": rounded(left), "top": rounded(top), "right": rounded(100 - left - width), "bottom": rounded(100 - top - height),
+		},
 	}
 }
+
+// rounded keeps dashboard.json the same on every machine: arm64 and amd64 compute different last digits.
+func rounded(percent float64) float64 { return float64(int(math.Round(percent*100))) / 100 }
 
 func element(kind, name string, at, config obj) obj {
 	e := obj{
