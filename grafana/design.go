@@ -333,10 +333,13 @@ func flag(color string) []obj {
 	return []obj{prop("color", obj{"mode": "thresholds"}), prop("thresholds", steps("transparent", at(1, color)))}
 }
 
+// Grafana's own minimum of 150px pushes the last columns out of view on a laptop with the menu open.
+const minColumn = 80
+
 func table(title, desc string, targets ...target) *panel {
 	p := newPanel("table", title, desc, targets...)
 	p.set("unit", "short").set("color", fixed(blue)).set("thresholds", steps(blue)).set("custom", obj{
-		"align": "auto", "cellOptions": obj{"type": "auto"}, "inspect": false, "filterable": false,
+		"align": "auto", "cellOptions": obj{"type": "auto"}, "inspect": false, "filterable": false, "minWidth": minColumn,
 	})
 	p.Options = obj{
 		"showHeader": true, "cellHeight": "sm",
@@ -367,7 +370,7 @@ func (p *panel) sortBy(orders ...order) *panel {
 func barCell(unit string) []obj {
 	props := []obj{
 		prop("custom.cellOptions", obj{"type": "gauge", "mode": "basic", "valueDisplayMode": "text"}),
-		prop("color", fixed(blue)), prop("custom.minWidth", 150),
+		prop("color", fixed(blue)),
 	}
 	if unit != "" {
 		props = append(props, prop("unit", unit))

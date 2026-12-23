@@ -381,7 +381,7 @@ func albums(l *layout) {
 		span(4, count("Largest", "Assets in the largest album.", "max(immich_album_assets_max)", blue)),
 	)
 	l.line(10,
-		span(12, ranking("Top albums", "Albums with the most assets.",
+		span(11, ranking("Top albums", "Albums with the most assets.",
 			"topk(10, max by (album_id, album) (immich_album_top_assets))", col("album", "Album"))),
 		span(8, bars("Shared links", "Public share links and their protection. Links that never expire turn orange.",
 			latest(`max(immich_shared_links{type="ALBUM"})`, "Album links"),
@@ -391,7 +391,7 @@ func albums(l *layout) {
 			latest("max(immich_shared_links_never_expire)", "Never expire"),
 			latest("max(immich_shared_links_expired)", "Expired")).
 			override("Never expire", flag(orange)...)),
-		span(4, bars("Partner sharing", "Partner libraries shared with you (incoming) and by you (outgoing).",
+		span(5, bars("Partner sharing", "Partner libraries shared with you (incoming) and by you (outgoing).",
 			latest("max by (direction) (immich_partners)", "{{direction}}"))),
 	)
 }
@@ -428,19 +428,19 @@ func users(l *layout) {
 				col("Value #C", "Storage"), col("Trend #I", "Growth"), col("Value #D", "Quota used"),
 				col("Value #E", "Favorites"), col("Value #F", "Archived"), col("Value #G", "In trash"),
 				col("Value #H", "Locked"))).
-			override("Photos", prop("custom.width", 100)).
-			override("Videos", prop("custom.width", 100)).
+			override("Photos", prop("custom.width", 80)).
+			override("Videos", prop("custom.width", 80)).
 			override("Storage", barCell("bytes")...).
 			override("Growth", prop("custom.cellOptions", obj{"type": "sparkline", "hideValue": true}),
-				prop("custom.width", 140), prop("color", fixed(blue))).
+				prop("custom.width", 110), prop("color", fixed(blue))).
 			override("Quota used", prop("unit", "percentunit"), prop("decimals", 0),
 				prop("mappings", valueMappings(when(-1, "Unlimited", text))),
 				prop("custom.cellOptions", obj{"type": "color-text"}), prop("color", obj{"mode": "thresholds"}),
 				prop("thresholds", steps(text, at(0.9, orange), at(1, red))), prop("custom.width", 110)).
-			override("Favorites", prop("custom.width", 110)).
-			override("Archived", prop("custom.width", 110)).
-			override("In trash", prop("custom.width", 110)).
-			override("Locked", prop("custom.width", 110)).
+			override("Favorites", prop("custom.width", 90)).
+			override("Archived", prop("custom.width", 90)).
+			override("In trash", prop("custom.width", 90)).
+			override("Locked", prop("custom.width", 90)).
 			// An hour per point: storage hardly moves faster, and a finer step than the samples draws no line.
 			sortBy(descending("Storage")).every("1h")),
 	)
@@ -578,6 +578,7 @@ func jobs(l *layout) {
 			transform(obj{"id": "groupingToMatrix", "options": obj{
 				"columnField": "state", "rowField": "queue", "valueField": "Value", "emptyValue": "zero",
 			}}, organize(nil, states...)).
+			override("Queue", prop("custom.width", 190)).
 			override("Failed", append([]obj{prop("custom.cellOptions", obj{"type": "color-text"})}, alarm(red)...)...).
 			sortBy(descending("Waiting"))),
 		span(5, stat("Paused queues", "Queues an admin has paused. Their jobs wait until the queue is resumed.",
@@ -600,7 +601,7 @@ func server(l *layout) {
 			unit("none").color(text).opt("textMode", "name").opt("text", obj{"valueSize": 28})),
 	)
 	l.line(8,
-		span(8, timeseries("Refresh duration", "How long exporter refreshes of the Immich API take: the average "+
+		span(7, timeseries("Refresh duration", "How long exporter refreshes of the Immich API take: the average "+
 			"and the slowest per interval.", seriesStyle{},
 			series("max(avg_over_time(immich_exporter_last_scrape_duration_seconds[$__interval]))", "Typical"),
 			series("max(max_over_time(immich_exporter_last_scrape_duration_seconds[$__interval]))", "Slowest")).
@@ -608,16 +609,16 @@ func server(l *layout) {
 			override("Typical", prop("color", fixed(blue))).
 			override("Slowest", prop("color", fixed(text)), prop("custom.fillOpacity", 0),
 				prop("custom.lineStyle", obj{"fill": "dash", "dash": []int{6, 4}}))),
-		span(8, timeseries("Collector errors", "Exporter collector runs that failed, per interval (at least an hour). "+
+		span(7, timeseries("Collector errors", "Exporter collector runs that failed, per interval (at least an hour). "+
 			"A refresh that cannot reach Immich counts once.",
 			seriesStyle{noLegend: true, bars: true},
 			series("sum(increase(immich_exporter_scrape_errors_total[$__interval]))", "Errors")).color(red).every("1h")),
-		span(8, collectors()),
+		span(10, collectors()),
 	)
 	l.line(8,
-		span(8, integrity()),
-		span(8, backups()),
-		span(8, futoBackups()),
+		span(7, integrity()),
+		span(7, backups()),
+		span(10, futoBackups()),
 	)
 	replace := func(regex, with string) obj {
 		return obj{"id": "renameByRegex", "options": obj{"regex": regex, "renamePattern": with}}
@@ -657,10 +658,10 @@ func integrity() *panel {
 	return bars("Integrity checks", "Files Immich's integrity checks flagged on their latest run: originals missing "+
 		"on disk, files in the library folders Immich doesn't track, and originals whose checksum changed.",
 		latest(`max(immich_integrity_issues{type="missing_file"})`, "Missing files"),
-		latest(`max(immich_integrity_issues{type="checksum_mismatch"})`, "Checksum mismatches"),
+		latest(`max(immich_integrity_issues{type="checksum_mismatch"})`, "Changed files"),
 		latest(`max(immich_integrity_issues{type="untracked_file"})`, "Untracked files")).
 		override("Missing files", flag(red)...).
-		override("Checksum mismatches", flag(red)...).
+		override("Changed files", flag(red)...).
 		override("Untracked files", flag(orange)...)
 }
 
@@ -711,7 +712,7 @@ func collectors() *panel {
 		transform(obj{"id": "merge", "options": obj{}}, organize([]string{"Time"},
 			col("collector", "Collector"), col("Value #A", "Status"), col("Value #B", "Duration"))).
 		override("Status", prop("mappings", valueMappings(when(0, "Failing", red), when(1, "OK", green))),
-			prop("custom.cellOptions", obj{"type": "color-text"}), prop("custom.width", 90)).
+			prop("custom.cellOptions", obj{"type": "color-text"}), prop("custom.width", 80)).
 		override("Duration", barCell("s")...).
 		sortBy(ascending("Status"), descending("Duration"))
 }

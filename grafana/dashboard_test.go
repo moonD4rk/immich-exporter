@@ -2,6 +2,7 @@ package grafana
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json/v2"
 	"fmt"
 	"os"
@@ -268,6 +269,113 @@ func TestDashboardUsesOnlyCheckedFeatures(t *testing.T) {
 		if strings.TrimSpace(qs[i].expr) == "" {
 			t.Errorf("%s: empty query", qs[i].name)
 		}
+	}
+}
+
+type tablePanel struct {
+	Type    string `json:"type"`
+	Title   string `json:"title"`
+	GridPos struct {
+		W float64 `json:"w"`
+	} `json:"gridPos"`
+	FieldConfig struct {
+		Defaults struct {
+			Custom struct {
+				MinWidth float64 `json:"minWidth"`
+			} `json:"custom"`
+		} `json:"defaults"`
+		Overrides []struct {
+			Matcher struct {
+				Options string `json:"options"`
+			} `json:"matcher"`
+			Properties []struct {
+				ID    string `json:"id"`
+				Value any    `json:"value"`
+			} `json:"properties"`
+		} `json:"overrides"`
+	} `json:"fieldConfig"`
+	Transformations []struct {
+		Options struct {
+			Headers map[string]string `json:"renameByName"`
+		} `json:"options"`
+	} `json:"transformations"`
+	Panels []tablePanel `json:"panels"`
+}
+
+// takes is how wide Grafana 13 draws the columns: a fixed one as set, the others an equal share or their minimum.
+func (p *tablePanel) takes(available float64) (columns int, width float64) {
+	const grafanaMin = 150
+	fixed, least := map[string]float64{}, map[string]float64{}
+	for _, tr := range p.Transformations {
+		for _, header := range tr.Options.Headers {
+			least[header] = cmp.Or(p.FieldConfig.Defaults.Custom.MinWidth, grafanaMin)
+		}
+	}
+	for _, o := range p.FieldConfig.Overrides {
+		header := o.Matcher.Options
+		for _, prop := range o.Properties {
+			w, ok := prop.Value.(float64)
+			if _, shown := least[header]; !shown || !ok {
+				continue
+			}
+			switch prop.ID {
+			case "custom.width":
+				fixed[header] = w
+			case "custom.minWidth":
+				least[header] = w
+			}
+		}
+	}
+	rest := available
+	for _, w := range fixed {
+		rest -= w
+	}
+	share := rest / float64(len(least)-len(fixed))
+	for header, w := range least {
+		if f, ok := fixed[header]; ok {
+			width += f
+		} else {
+			width += max(w, share)
+		}
+	}
+	return len(least), width
+}
+
+// A table wider than its panel scrolls sideways, which hides its last columns: usually the numbers.
+func TestTablesFitALaptop(t *testing.T) {
+	const (
+		laptop = 1000.0 // the dashboard's width in a 1440px window with Grafana's menu open
+		gap    = 8.0    // between two of the grid's 24 columns
+		frame  = 27.0   // a panel's border, padding and vertical scroll bar
+	)
+	raw, err := os.ReadFile("dashboard.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d tablePanel
+	if err := json.Unmarshal(raw, &d); err != nil {
+		t.Fatal(err)
+	}
+	tables := 0
+	var walk func(panels []tablePanel)
+	walk = func(panels []tablePanel) {
+		for i := range panels {
+			p := &panels[i]
+			walk(p.Panels)
+			if p.Type != "table" {
+				continue
+			}
+			tables++
+			available := (laptop-23*gap)/24*p.GridPos.W + (p.GridPos.W-1)*gap - frame
+			columns, takes := p.takes(available)
+			if columns < 2 || takes > available+0.5 {
+				t.Errorf("%s: %d columns take %.0fpx, the panel has %.0fpx", p.Title, columns, takes, available)
+			}
+		}
+	}
+	walk(d.Panels)
+	if tables < 10 {
+		t.Errorf("only %d tables found", tables)
 	}
 }
 
