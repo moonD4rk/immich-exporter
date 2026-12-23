@@ -5,6 +5,7 @@ package immich
 import (
 	"bytes"
 	"context"
+	"crypto/x509"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -96,6 +97,9 @@ func (c *Client) send(ctx context.Context, method, path string, body any) (*http
 		req.Header.Set("Content-Type", "application/json")
 	}
 	resp, err := c.hc.Do(req)
+	if _, unknown := errors.AsType[x509.UnknownAuthorityError](err); unknown {
+		return nil, fmt.Errorf("%w (SSL_CERT_FILE must name a readable PEM file with that authority's certificate)", err)
+	}
 	if err != nil {
 		return nil, err
 	}

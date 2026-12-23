@@ -5,6 +5,8 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -124,6 +126,22 @@ func TestEachVisitsEveryElement(t *testing.T) {
 	}
 	if _, err := visit("/refused"); !StatusIs(err, http.StatusForbidden) {
 		t.Errorf("err = %v, want the 403", err)
+	}
+}
+
+// The error names the way out, as Go's own says only that the authority is unknown.
+func TestUnknownCertificateAuthority(t *testing.T) {
+	srv := httptest.NewUnstartedServer(http.NotFoundHandler())
+	srv.Config.ErrorLog = log.New(io.Discard, "", 0)
+	srv.StartTLS()
+	defer srv.Close()
+
+	err := New(srv.URL, "k", "", &http.Client{}).Get(t.Context(), "/server/ping", nil)
+	if err == nil || !strings.Contains(err.Error(), "SSL_CERT_FILE") {
+		t.Errorf("err = %v, want one that names SSL_CERT_FILE", err)
+	}
+	if err = New(srv.URL, "k", "", srv.Client()).Get(t.Context(), "/server/ping", nil); !StatusIs(err, http.StatusNotFound) {
+		t.Errorf("err = %v, want the 404 of a trusted server", err)
 	}
 }
 

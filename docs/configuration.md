@@ -16,6 +16,26 @@ The API key is the one secret, so it is never a flag, which would show it in `ps
 
 Create the key in Immich under **Account Settings → API Keys**. An admin key with the `all` permission collects every metric, and `immich_key_is_admin` reports `1`. A non-admin or scoped key still works: whatever it may not read reports `immich_exporter_collector_success 0` under that collector's name, and the exporter logs it once.
 
+## HTTPS with your own certificate
+
+If Immich, or the reverse proxy in front of it, uses a self-signed certificate or one from your own CA, the exporter logs `certificate signed by unknown authority`. Mount that certificate and name it in `SSL_CERT_FILE`:
+
+```yaml
+services:
+  immich-exporter:
+    environment:
+      IMMICH_BASE_URL: https://photos.lan/api
+      SSL_CERT_FILE: /certs/ca.pem
+    volumes:
+      - ./ca.pem:/certs/ca.pem:ro
+```
+
+- The file holds the CA's certificate, or the server's own if it is self-signed, in PEM format. The image runs as user 65532, which must be able to read it.
+- The server's certificate must list the host name of `IMMICH_BASE_URL` as a subject alternative name; the common name alone is not enough.
+- Give the `https://` address itself, not an `http://` one that redirects to it.
+
+If you can't replace a certificate that lacks the host name, `IMMICH_INSECURE_SKIP_VERIFY=true` makes the exporter accept any certificate. Whoever answers at that address then gets the API key, so use it only on a network you trust.
+
 ## Flags and environment variables
 
 | Flag | Environment variable | Default | Description |
@@ -25,6 +45,8 @@ Create the key in Immich under **Account Settings → API Keys**. An admin key w
 | `--immich.host` | `IMMICH_HOST` | `localhost` | Immich server host; the API is served under `/api` |
 | `--immich.port` | `IMMICH_PORT` | `2283` | Immich server port |
 | `--immich.token-file` | `IMMICH_API_TOKEN_FILE` | — | File holding the API key, such as a mounted secret |
+| `--immich.insecure-skip-verify` | `IMMICH_INSECURE_SKIP_VERIFY` | `false` | Accept any certificate from Immich: see [HTTPS with your own certificate](#https-with-your-own-certificate) |
+| — | `SSL_CERT_FILE` | — | PEM file with the certificate to trust: see [HTTPS with your own certificate](#https-with-your-own-certificate) |
 | `--scrape-interval` | `SCRAPE_INTERVAL` | `2m` | How often the cheap counts refresh |
 | `--breakdown-interval` | `BREAKDOWN_INTERVAL` | `15m` | How often the heavier breakdowns refresh: cameras, places, people, duplicates, stacks, external libraries, file sizes, asset states per user and FUTO backups |
 | `--request-timeout` | `REQUEST_TIMEOUT` | `20s` | Timeout of each API request |

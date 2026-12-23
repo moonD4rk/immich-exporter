@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"io"
+	"log"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -23,6 +25,7 @@ func isolateEnv(t *testing.T) {
 	t.Helper()
 	for _, name := range []string{
 		"IMMICH_CONFIG_FILE", "IMMICH_BASE_URL", "IMMICH_HOST", "IMMICH_PORT", "IMMICH_API_TOKEN_FILE",
+		"IMMICH_INSECURE_SKIP_VERIFY",
 		"SCRAPE_INTERVAL", "BREAKDOWN_INTERVAL", "REQUEST_TIMEOUT",
 		"COLLECT_CAMERA", "COLLECT_GEO", "COLLECT_RATINGS", "COLLECT_PEOPLE", "COLLECT_HEAVY",
 		"TOPN", "FANOUT_LIMIT", "FANOUT_CONCURRENCY", "GEO_CITY_LIMIT",
@@ -259,12 +262,48 @@ func TestAPIURL(t *testing.T) {
 }
 
 func TestTransportKeepsAConnectionPerFanoutRequest(t *testing.T) {
-	tr, ok := transport(8).(*http.Transport)
+	tr, ok := transport(8, false).(*http.Transport)
 	if !ok || tr.MaxIdleConnsPerHost != 8 {
-		t.Fatalf("transport(8) = %#v, want an *http.Transport with 8 idle connections per host", tr)
+		t.Fatalf("transport(8, false) = %#v, want an *http.Transport with 8 idle connections per host", tr)
 	}
 	if def, ok := http.DefaultTransport.(*http.Transport); ok && def.MaxIdleConnsPerHost == 8 {
 		t.Error("transport changed http.DefaultTransport")
+	}
+}
+
+func TestUnknownCertificateIsRefusedUnlessAskedFor(t *testing.T) {
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	srv.Config.ErrorLog = log.New(io.Discard, "", 0)
+	srv.StartTLS()
+	defer srv.Close()
+	cases := []struct {
+		name, yaml, env string
+		args            []string
+		accepted        bool
+	}{
+		{name: "by default"},
+		{name: "YAML", yaml: "immich:\n  insecure_skip_verify: true\n", accepted: true},
+		{name: "environment", env: "true", accepted: true},
+		{name: "flag", args: []string{"--immich.insecure-skip-verify"}, accepted: true},
+		{name: "flag over the environment", env: "true", args: []string{"--no-immich.insecure-skip-verify"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			isolateEnv(t)
+			t.Setenv("IMMICH_INSECURE_SKIP_VERIFY", c.env)
+			client := &http.Client{Transport: transport(1, *parseFlags(t, c.yaml, c.args...).skipVerify)}
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, http.NoBody)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp, err := client.Do(req)
+			if err == nil {
+				_ = resp.Body.Close()
+			}
+			if (err == nil) != c.accepted {
+				t.Errorf("err = %v, want accepted=%v", err, c.accepted)
+			}
+		})
 	}
 }
 

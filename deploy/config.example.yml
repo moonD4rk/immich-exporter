@@ -14,6 +14,9 @@ immich:
   # token_file at a mounted secret. Avoid committing an inline `token:` to git.
   # token_file: /run/secrets/immich_token  (or IMMICH_API_TOKEN_FILE / --immich.token-file)
 
+  # Accepts any certificate. The SSL_CERT_FILE env var, which names one to trust, is safer.
+  # insecure_skip_verify: true
+
 web:
   listen_address: ":8000"
   telemetry_path: /metrics

@@ -118,7 +118,7 @@ Most setups need only a few environment variables:
 | `BREAKDOWN_INTERVAL` | `15m` | How often the heavier breakdowns refresh, such as cameras, places and people |
 | `COLLECT_PEOPLE` | `false` | Asset counts per person, at one API call per person |
 
-Every setting is also a command-line flag and a YAML key: see [docs/configuration.md](docs/configuration.md).
+Every setting is also a command-line flag and a YAML key: see [docs/configuration.md](docs/configuration.md), which also covers [HTTPS with a self-signed certificate](docs/configuration.md#https-with-your-own-certificate).
 
 ## Metrics
 
