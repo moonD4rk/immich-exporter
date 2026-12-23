@@ -28,7 +28,7 @@ func JSON() ([]byte, error) {
 
 func definition() obj {
 	l := &layout{}
-	statusStrip(l)
+	header(l)
 	library(l)
 	places(l)
 	cameras(l)
@@ -83,7 +83,7 @@ func definition() obj {
 func requires(items []any) []obj {
 	names := map[string]string{
 		"barchart": "Bar chart", "bargauge": "Bar gauge", "canvas": "Canvas", "gauge": "Gauge", "geomap": "Geomap",
-		"piechart": "Pie chart", "stat": "Stat", "table": "Table", "timeseries": "Time series",
+		"stat": "Stat", "table": "Table", "timeseries": "Time series",
 	}
 	var used []string
 	add := func(p *panel) {
@@ -118,48 +118,58 @@ func logoURI() string {
 	return "data:image/svg+xml;utf8," + strings.ReplaceAll(strings.TrimSpace(logo), "#", "%23")
 }
 
-// brand heads the status strip: Immich's logo, whether its API answers, and the server version. It is one tile
-// wide, so the name, status and version stack beside the logo, and a long version still fits.
+// brand heads the dashboard: Immich's logo and name, whether its API answers, and the server version.
 func brand() *panel {
 	const up, version, update = "Value #A", "version", "Value #B"
 	p := canvas("", "Whether the exporter could reach the Immich API on its last poll, and the server version, "+
 		"orange when a newer release is available (needs Immich's version check enabled).",
 		[]obj{
-			image("Logo", logoURI(), pinned(4, 0, 50, 50)),
-			label("Name", "Immich", 24, "left", pinned(64, 17, 110, 30)),
-			dot("Status light", up, pinned(66, -2, 8, 8)),
-			reading("Status", up, up, "No data", 12, "left", pinned(80, -5, 80, 16)),
+			image("Logo", logoURI(), pinned(2, 0, 50, 50)),
+			label("Name", "Immich", 24, "left", pinned(66, 13, 130, 30)),
+			dot("Status light", up, pinned(67, -11, 8, 8)),
+			reading("Status", up, up, "No data", 13, "left", pinned(82, -14, 100, 18)),
 			// Canvas shows "Double click to set text" for empty text, so a missing version is a zero-width space.
-			reading("Version", version, update, "\u200b", 12, "left", pinned(64, -24, 110, 16)),
+			reading("Version", version, update, "\u200b", 13, "left", pinned(130, -14, 90, 18)),
 		},
-		frame("min(immich_up)"),
+		// Immich in maintenance answers nothing else, so there is no version to share the line with the longer word.
+		frame("(max(immich_server_maintenance_mode) == 1) + 1 or min(immich_up)"),
 		frame("max by (version) (immich_server_info) * on () group_left () "+
 			"(max(immich_server_update_available) or vector(0))"))
 	p.Transparent = true
 	// An empty result still has the field, so noValue covers what the reading's fallback can't.
-	return p.override(up, prop("mappings", valueMappings(when(0, "Offline", red), when(1, "Online", green))),
-		prop("thresholds", steps(red, at(1, green))), prop("noValue", "No data")).
+	return p.override(up, prop("mappings", valueMappings(when(0, "Offline", red), when(1, "Online", green),
+		when(2, "Maintenance", orange))), prop("thresholds", steps(red, at(1, green), at(2, orange))), prop("noValue", "No data")).
 		override(update, prop("thresholds", steps(text, at(1, orange))))
 }
 
-func statusStrip(l *layout) {
-	l.line(3,
-		span(3, brand()),
-		span(3, status("Exporter", "Whether immich-exporter's last poll succeeded (immich_exporter_up).",
-			"min(immich_exporter_up)", "Healthy", "Failing")),
-		span(3, stat("API key", "Instance-wide, per-user and job metrics need an admin API key; a non-admin key leaves them empty.",
-			latest("min(immich_key_is_admin)", "")).unit("none").
-			mappings(when(0, "Not admin", orange), when(1, "Admin", green)).thresholds(orange, at(1, green))),
-		span(3, stat("Last refresh", "Time since the exporter last refreshed its snapshot. It polls every 2 minutes by default.",
-			latest("time() - max(immich_exporter_last_success_timestamp_seconds)", "")).unit(duration).decimals(0).
-			thresholds(green, at(600, orange), at(1800, red))),
-		span(3, stat("Disk", "Used share of the volume that holds the library.", latest(diskUsed, "")).
-			unit("percentunit").decimals(0).thresholds(green, at(0.8, orange), at(0.9, red))),
-		span(3, stat("Disk full in", "When the library volume fills up at the past week's growth rate.",
-			latest(diskFullIn, "Full in")).override("Full in", fullIn()...)),
-		span(3, count("Queued jobs", "Jobs waiting or delayed across all Immich queues. Spikes after uploads are normal.",
-			`sum(max by (queue, state) (immich_job_queue{state=~"waiting|delayed"}))`, text)),
+const (
+	hour = 60 * 60
+	day  = 24 * hour
+)
+
+func header(l *layout) {
+	l.line(2,
+		span(6, brand()),
+		span(3, vital("DB backup", "Age of the newest database backup in Immich's backups folder. Immich writes one every "+
+			"night unless its backup job is disabled; orange after 26 hours, red after 3 days.",
+			"time() - max(immich_database_backup_last_timestamp_seconds) or (max(immich_database_backups) == 0) - 2",
+			when(-2, "None", orange), whenBelow(hour, "< 1 hour", "")).
+			unit(duration).decimals(0).thresholds(text, at(26*hour, orange), at(3*day, red))),
+		span(3, vital("Disk used", "Used share of the volume that holds the library: orange from 90%, red from 95%.", diskUsed).
+			unit("percentunit").decimals(1).thresholds(text, diskLevels...)),
+		span(3, vital("Disk full in", "When the library volume fills up at the past week's growth rate.", diskFullIn).
+			override("Disk full in", fullIn()...)),
+		span(3, vital("Queued jobs", "Jobs waiting or delayed across all Immich queues. Spikes after uploads are normal.",
+			`sum(max by (queue, state) (immich_job_queue{state=~"waiting|delayed"}))`)),
 		span(3, failedJobs()),
+		span(3, vital("Exporter", "Healthy while immich-exporter's polls succeed. Waiting means Immich does not answer; stale "+
+			"means no poll has succeeded for 30 minutes; limited means the API key is not an admin's, which leaves the "+
+			"instance-wide, per-user and job panels empty.",
+			"(min(immich_up) + min(immich_exporter_up) == 0) + 4 or min(immich_exporter_up) == 0 or "+
+				"(time() - max(immich_exporter_last_success_timestamp_seconds) > bool 1800) * 3 > 0 or "+
+				"(min(immich_key_is_admin) == 0) + 2 or min(immich_exporter_up)",
+			when(0, "Failing", red), when(1, "Healthy", text), when(2, "Limited", orange), when(3, "Stale", orange),
+			when(4, "Waiting", muted))),
 	)
 }
 
@@ -167,95 +177,95 @@ func statusStrip(l *layout) {
 func failedJobs() *panel {
 	const failed = `sum(max by (queue) (immich_job_queue{state="failed"}))`
 	const rose = "(" + failed + ` - sum(min by (queue) (min_over_time(immich_job_queue{state="failed"}[$__range:$__interval]))) > 0)`
+	p := vital("Failed jobs", "Jobs Immich holds as failed, across all queues. They stay until an admin clears them, "+
+		"so the count is orange only while it has risen during the selected time range.", failed)
 	// Grafana 11 and 13 build thresholds from a query differently; a fixed color from a label reads the same on both.
 	color := frame(`label_replace(vector(1), "color", "` + orange + `", "", "") and on () ` + rose +
-		` or label_replace(vector(1), "color", "` + green + `", "", "") unless on () ` + rose)
-	return stat("Failed jobs", "Jobs Immich holds as failed, across all queues. They stay until an admin clears them, "+
-		"so the count is orange only while it has risen during the selected time range.",
-		latest(failed, ""), color).
-		thresholds(green, at(1, orange)).
-		transform(obj{"id": "configFromData", "options": obj{
-			"configRefId": "B", "mappings": []obj{{"fieldName": "color", "handlerKey": "color"}},
-		}})
+		` or label_replace(vector(1), "color", "` + text + `", "", "") unless on () ` + rose)
+	p.Targets = append(p.Targets, color.json("B"))
+	return p.transform(obj{"id": "configFromData", "options": obj{
+		"configRefId": "B", "mappings": []obj{{"fieldName": "color", "handlerKey": "color"}},
+	}})
 }
 
 func library(l *layout) {
 	l.section("Library", false)
-	l.line(4,
+	l.line(3,
 		span(4, kpi("Assets", "Photos and videos in the library. The percentage is the change over the selected time range.",
-			"sum(max by (type) (immich_assets))", true)),
-		span(4, kpi("Photos", "Image assets.", `max(immich_assets{type="IMAGE"})`, true)),
-		span(4, kpi("Videos", "Video assets.", `max(immich_assets{type="VIDEO"})`, true).color(purple)),
+			"sum(max by (type) (immich_assets))", blue)),
+		span(4, kpi("Photos", "Image assets.", `max(immich_assets{type="IMAGE"})`, blue)),
+		span(4, kpi("Videos", "Video assets.", `max(immich_assets{type="VIDEO"})`, purple)),
 		span(4, kpi("Library size", "Size of every user's uploaded originals. External libraries, the trash and generated "+
-			"files such as thumbnails are not counted; Disk covers the whole volume.",
-			"max(immich_server_usage_bytes)", true).unit("bytes")),
-		span(4, kpi("People", "Recognized people, named or not.", "max(immich_people)", false)),
-		span(4, kpi("Albums", "Albums, shared or private.", "sum(max by (shared) (immich_albums))", false)),
+			"files such as thumbnails are not counted; Disk used covers the whole volume.",
+			"max(immich_server_usage_bytes)", blue).unit("bytes")),
+		span(4, kpi("People", "Recognized people, named or not.", "max(immich_people)", blue)),
+		span(4, kpi("Albums", "Albums, shared or private.", "sum(max by (shared) (immich_albums))", blue)),
 	)
-	l.line(9,
+	l.line(10,
 		span(16, assetTypes(timeseries("New assets",
 			"Net change in photos and videos per interval: uploads and imports minus deletions.",
 			seriesStyle{stacked: true, bars: true, signed: true},
 			series("max by (type) (immich_assets) - max by (type) (immich_assets offset $__interval)", "{{type}}")).every("1d"))),
-		span(8, storageByType()),
+		span(8, storageByType(), coverage()),
 	)
-	l.line(9,
+	l.line(8,
 		span(16, assetsByYear()),
 		span(8, bars("Asset states", "The API key owner's assets by state. Hidden are mostly the video halves of live "+
 			"photos; locked counts every user's locked folder. Offline assets are missing on disk and turn red.",
 			latest("max(immich_assets_favorite)", "Favorites"),
 			latest("max(immich_assets_archived)", "Archived"),
 			latest("max(immich_assets_motion)", "Motion photos"),
-			latest("max(immich_assets_encoded)", "Transcoded videos"),
+			latest("max(immich_assets_encoded)", "Transcoded"),
 			latest("max(immich_assets_hidden)", "Hidden"),
 			latest("max(immich_assets_locked)", "Locked"),
 			latest("max(immich_assets_trashed)", "In trash"),
 			latest("max(immich_assets_offline)", "Offline")).
 			override("Offline", flag(red)...)),
 	)
-	l.line(7,
-		span(8, bars("Star ratings", "Rated assets by star rating. Unrated assets are left out so the scale stays readable.",
-			latest(`max by (rating) (immich_assets_by_rating{rating!="unrated"})`, "{{rating}} ★")).
-			color(gold).thresholds(gold)),
-		span(8, rings("Organized", "Share of the API key owner's assets with a location, share of them in at least one "+
-			"album, and share of recognized people with a name.",
-			latest("max(immich_assets_geotagged) / clamp_min("+ownerAssets+", 1)", "Geotagged"),
-			latest("1 - max(immich_assets_not_in_album) / clamp_min("+ownerAssets+", 1)", "In an album"),
-			latest("max(immich_people_named) / clamp_min(max(immich_people), 1)", "People named"))),
-		span(8, timeseries("Library size", "Size of the uploaded originals over time, counted like the number at the top.",
-			seriesStyle{noLegend: true, signed: true, smooth: true},
-			series("max(immich_server_usage_bytes)", "Library")).unit("bytes").color(blue)),
-	)
+}
+
+func storageByType() *panel {
+	const size = "max by (type) (immich_assets_storage_bytes)"
+	return table("Storage by type", "Space the uploaded originals take, photos versus videos, counted like Library size, "+
+		"and the average size of one.",
+		frame(size), frame(size+" / (max by (type) (immich_assets) > 0)")).
+		transform(obj{"id": "merge", "options": obj{}}, organize([]string{"Time"},
+			col("type", "Type"), col("Value #A", "Storage"), col("Value #B", "Average"))).
+		override("Type", prop("mappings", valueMappings(whenText("IMAGE", "Photos", ""), whenText("VIDEO", "Videos", ""))),
+			prop("custom.width", 64)).
+		override("Storage", append(barCell("bytes"), prop("min", 0))...).
+		override("Average", prop("unit", "bytes"), prop("decimals", 1), prop("custom.width", 80))
+}
+
+// coverage is how well the library is described, one meter per share on the same scale.
+func coverage() *panel {
+	const sized = "clamp_min(sum(max by (size) (immich_assets_by_file_size)), 1)"
+	return bars("Coverage", "Share of the API key owner's assets whose EXIF names a camera or a location, that are in an "+
+		"album, and that show a recognized person (camera and people need Immich 3.2+), and share of recognized people "+
+		"with a name.",
+		latest("max(immich_assets_with_camera) / "+sized, "Camera known"),
+		latest("max(immich_assets_geotagged) / clamp_min("+ownerAssets+", 1)", "Location known"),
+		latest("1 - max(immich_assets_not_in_album) / clamp_min("+ownerAssets+", 1)", "In an album"),
+		latest("max(immich_assets_with_people) / "+sized, "Shows people"),
+		latest("max(immich_people_named) / clamp_min(max(immich_people), 1)", "People named")).
+		unit("percentunit").decimals(0).set("max", 1)
 }
 
 // ownerAssets is the base of the search-based counts; immich_assets covers every user and stands in before exporter 1.5.
 const ownerAssets = "(max(immich_assets_visible) or sum(max by (type) (immich_assets)))"
 
-func storageByType() *panel {
-	p := newPanel("piechart", "Storage by type", "Size of the uploaded originals, photos versus videos, counted like Library size.",
-		latest("max by (type) (immich_assets_storage_bytes)", "{{type}}"))
-	p.set("unit", "bytes").set("color", obj{"mode": "palette-classic"}).set("custom", obj{"hideFrom": hideNothing()})
-	p.Options = obj{
-		"reduceOptions": reduceLast(), "pieType": "donut", "displayLabels": []string{},
-		"tooltip": obj{"mode": "single", "sort": "none"},
-		"legend":  obj{"showLegend": true, "displayMode": "table", "placement": "bottom", "values": []string{"value", "percent"}},
-	}
-	return assetTypes(p)
-}
-
 func assetsByYear() *panel {
 	p := newPanel("barchart", "Assets by year", "Assets by the year they were taken (EXIF capture date).",
 		frame("max by (year) (immich_assets_by_year)"))
-	// Shaded by count on the map's blue-to-purple scale, so the busiest years stand out.
-	p.set("color", obj{"mode": "continuous-BlPu"}).set("thresholds", steps(blue)).set("custom", obj{
+	p.set("color", fixed(blue)).set("thresholds", steps(blue)).set("custom", obj{
 		"lineWidth": 0, "fillOpacity": 80, "gradientMode": "none", "axisPlacement": "auto", "axisLabel": "",
 		"axisBorderShow": false, "axisCenteredZero": false, "axisSoftMin": 0, "scaleDistribution": obj{"type": "linear"},
 		"thresholdsStyle": obj{"mode": "off"}, "hideFrom": hideNothing(),
 	})
 	p.Options = obj{
-		"orientation": "vertical", "xField": "year", "colorByField": "Assets", "showValue": "always", "stacking": "none",
+		"orientation": "vertical", "xField": "year", "showValue": "always", "stacking": "none",
 		"groupWidth": 0.7, "barWidth": 0.8, "barRadius": 0.05, "fullHighlight": false,
-		"xTickLabelRotation": 0, "xTickLabelSpacing": 0, "text": obj{"valueSize": 11},
+		"xTickLabelRotation": 0, "xTickLabelSpacing": 0,
 		"legend":  obj{"showLegend": false, "displayMode": "list", "placement": "bottom", "calcs": []string{}},
 		"tooltip": obj{"mode": "single", "sort": "none"},
 	}
@@ -267,8 +277,8 @@ func assetsByYear() *panel {
 
 func places(l *layout) {
 	l.section("Places", false)
-	// The geotagged share is a ring of Organized, just above.
-	l.line(3,
+	// The geotagged share is a meter of Coverage, just above.
+	l.line(2,
 		span(6, count("Geotagged assets", "The API key owner's assets with GPS coordinates.", "max(immich_assets_geotagged)", blue)),
 		span(6, count("Without location", "The API key owner's assets with no GPS coordinates.",
 			ownerAssets+" - max(immich_assets_geotagged)", text)),
@@ -277,8 +287,8 @@ func places(l *layout) {
 		span(4, count("Cities", "Distinct cities.", "max(immich_places_cities)", blue)),
 	)
 	l.line(14,
-		span(11, worldMap()),
-		span(5, ranking("Top countries", "Countries with the most geotagged assets.",
+		span(10, worldMap()),
+		span(6, ranking("Top countries", "Countries with the most geotagged assets.",
 			`topk(15, max by (country) (immich_assets_by_country{country!="unknown"}))`, col("country", "Country"))),
 		span(8, ranking("Top cities", "Cities with the most geotagged assets.",
 			`topk(15, max by (city, country) (immich_assets_by_city{city!~"unknown|other"}))`,
@@ -334,7 +344,7 @@ func worldMap() *panel {
 
 func cameras(l *layout) {
 	l.section("Cameras & lenses", true)
-	l.line(3,
+	l.line(2,
 		span(8, count("Makes", "Distinct camera makes in EXIF.", "max(immich_camera_makes)", blue)),
 		span(8, count("Models", "Distinct camera models in EXIF.", "max(immich_camera_models)", blue)),
 		span(8, count("Lenses", "Distinct lenses in EXIF.", "max(immich_lenses)", blue)),
@@ -352,14 +362,14 @@ func cameras(l *layout) {
 
 func people(l *layout) {
 	l.section("People", true)
-	l.line(3,
+	l.line(2,
 		span(4, count("People", "Recognized people.", "max(immich_people)", blue)),
 		span(4, count("Named", "People with a name.", "max(immich_people_named)", blue)),
 		span(4, count("Unnamed", "People still to be named.", "max(immich_people_unnamed)", text)),
 		span(4, count("Hidden", "People hidden from the people view.", "max(immich_people_hidden)", text)),
 		span(4, count("With birthday", "People with a birth date set.", "max(immich_people_with_birthdate)", blue)),
-		span(4, stat("Named share", "Share of recognized people that have a name.",
-			latest("max(immich_people_named) / clamp_min(max(immich_people), 1)", "")).unit("percentunit").decimals(1).color(blue)),
+		span(4, count("Named share", "Share of recognized people that have a name.",
+			"max(immich_people_named) / clamp_min(max(immich_people), 1)", blue).unit("percentunit").decimals(1)),
 	)
 	l.line(10,
 		span(12, ranking("Top people", "Named people appearing in the most assets. Needs COLLECT_PEOPLE=true.",
@@ -372,27 +382,28 @@ func people(l *layout) {
 
 func albums(l *layout) {
 	l.section("Albums & sharing", true)
-	l.line(3,
+	l.line(2,
 		span(4, count("Albums", "All albums.", "sum(max by (shared) (immich_albums))", blue)),
 		span(4, count("Shared", "Albums shared with other users.", "max(immich_albums_shared)", blue)),
 		span(4, count("Private", "Albums not shared with anyone.", "max(immich_albums_not_shared)", blue)),
 		span(4, count("Empty", "Albums with no assets.", "max(immich_albums_empty)", text)),
-		span(4, count("Average size", "Average assets per album.", "max(immich_album_assets_avg)", blue).decimals(0)),
+		span(4, count("Average size", "Average assets per album.", "max(immich_album_assets_avg)", blue)),
 		span(4, count("Largest", "Assets in the largest album.", "max(immich_album_assets_max)", blue)),
 	)
 	l.line(10,
-		span(11, ranking("Top albums", "Albums with the most assets.",
+		span(12, ranking("Top albums", "Albums with the most assets.",
 			"topk(10, max by (album_id, album) (immich_album_top_assets))", col("album", "Album"))),
-		span(8, bars("Shared links", "Public share links and their protection. Links that never expire turn orange.",
+		span(12, bars("Sharing", "Public share links and their protection, and partners who share their library with you "+
+			"(incoming) or see yours (outgoing). Links that never expire turn orange.",
 			latest(`max(immich_shared_links{type="ALBUM"})`, "Album links"),
 			latest(`max(immich_shared_links{type="INDIVIDUAL"})`, "Asset links"),
 			latest("max(immich_albums_with_shared_link)", "Albums with a link"),
 			latest("max(immich_shared_links_password_protected)", "With a password"),
 			latest("max(immich_shared_links_never_expire)", "Never expire"),
-			latest("max(immich_shared_links_expired)", "Expired")).
+			latest("max(immich_shared_links_expired)", "Expired"),
+			latest(`max(immich_partners{direction="incoming"})`, "Incoming partners"),
+			latest(`max(immich_partners{direction="outgoing"})`, "Outgoing partners")).
 			override("Never expire", flag(orange)...)),
-		span(5, bars("Partner sharing", "Partner libraries shared with you (incoming) and by you (outgoing).",
-			latest("max by (direction) (immich_partners)", "{{direction}}"))),
 	)
 }
 
@@ -406,11 +417,16 @@ func users(l *layout) {
 	l.line(6,
 		span(8, diskUsage()),
 		span(8, diskSpace()),
-		span(8, grid("Accounts", "Users by status and role.",
+		span(8, list("Accounts", "Users by status and role.",
 			latest("max by (status) (immich_users)", "{{status}}"),
-			latest("max by (role) (immich_users_by_role)", "{{role}}s")).opt("orientation", "horizontal")),
+			latest("max by (role) (immich_users_by_role)", "{{role}}s")).
+			override("active", prop("displayName", "Active")).
+			override("removing", prop("displayName", "Being removed")).
+			override("deleted", prop("displayName", "Deleted")).
+			override("admins", prop("displayName", "Admins")).
+			override("users", prop("displayName", "Users"))),
 	)
-	l.line(8,
+	l.line(7,
 		span(24, table("Users", "Assets and storage per user, how their storage grew over the selected range, how much of "+
 			"their quota is used, and their favorites, archive, trash and locked folder. Storage is the size of the "+
 			"uploaded originals; the quota also counts the trash.",
@@ -460,34 +476,33 @@ const (
 		" or (max(immich_storage_available_bytes) + Inf)"
 )
 
+// diskLevels end in red where ImmichStorageLow fires.
+var diskLevels = []level{at(0.9, orange), at(0.95, red)}
+
 // fullIn shows a forecast in seconds as the time left: red within a month, orange within a quarter, and Not filling
 // from a century on, which includes the Inf of a volume that isn't growing.
 func fullIn() []obj {
-	const day = 24 * 60 * 60
 	return []obj{
 		prop("unit", duration), prop("decimals", 0), prop("color", obj{"mode": "thresholds"}),
 		prop("thresholds", steps(red, at(30*day, orange), at(90*day, text))),
-		prop("mappings", []obj{{"type": "range", "options": obj{
-			"from": 100 * 365 * day, "to": nil, "result": obj{"text": "Not filling", "color": text, "index": 0},
-		}}}),
+		prop("mappings", valueMappings(whenFrom(100*365*day, "Not filling", text), noData())),
 	}
 }
 
 func diskUsage() *panel {
 	return gauge("Disk usage", "Used share of the volume that holds the library, and its trend over the selected range.",
 		series(diskUsed, "Used")).
-		unit("percentunit").decimals(1).set("min", 0).set("max", 1).thresholds(green, at(0.8, orange), at(0.9, red))
+		unit("percentunit").decimals(1).set("min", 0).set("max", 1).thresholds(green, diskLevels...)
 }
 
 func diskSpace() *panel {
-	return grid("Disk space", "Used, free and total space on the library volume, and when it fills up at "+
+	return list("Disk space", "Used, free and total space on the library volume, and when it fills up at "+
 		"the past week's growth rate.",
 		latest("max(immich_storage_used_bytes)", "Used"),
 		latest("max(immich_storage_available_bytes)", "Free"),
 		latest("max(immich_storage_size_bytes)", "Total"),
 		latest(diskFullIn, "Full in")).
-		unit("bytes").opt("orientation", "horizontal").
-		override("Full in", fullIn()...)
+		unit("bytes").override("Full in", fullIn()...)
 }
 
 // stage is a box of the pipeline: an Immich queue, or the uploads that start the pipeline, and the boxes it feeds.
@@ -568,40 +583,35 @@ func jobs(l *layout) {
 			series(`sum(max by (queue, state) (immich_job_queue{state="active"}))`, "Running")).
 			override("Queued", prop("color", fixed(blue))).override("Running", prop("color", fixed(green)))),
 	)
-	states := []column{col(`queue\state`, "Queue")}
+	l.line(8, span(24, queues()))
+}
+
+func queues() *panel {
+	// The paused switch joins the job counts as one more state, so it gets a column of its own.
+	const states = `max by (queue, state) (immich_job_queue)` +
+		` or label_replace(max by (queue) (immich_job_queue_paused), "state", "switch", "", "")`
+	columns := []column{col(`queue\state`, "Queue"), col("switch", "Status")}
 	for _, s := range []string{"waiting", "active", "delayed", "failed", "paused", "completed"} {
-		states = append(states, col(s, string(s[0]-'a'+'A')+s[1:]))
+		columns = append(columns, col(s, string(s[0]-'a'+'A')+s[1:]))
 	}
-	l.line(8,
-		span(19, table("Queues", "Every queue by state, as Immich reports it. Zeros show as a dash; failed jobs turn red.",
-			frame("max by (queue, state) (immich_job_queue)")).mappings(when(0, "–", "")).
-			transform(obj{"id": "groupingToMatrix", "options": obj{
-				"columnField": "state", "rowField": "queue", "valueField": "Value", "emptyValue": "zero",
-			}}, organize(nil, states...)).
-			override("Queue", prop("custom.width", 190)).
-			override("Failed", append([]obj{prop("custom.cellOptions", obj{"type": "color-text"})}, alarm(red)...)...).
-			sortBy(descending("Waiting"))),
-		span(5, stat("Paused queues", "Queues an admin has paused. Their jobs wait until the queue is resumed.",
-			latest("sum(max by (queue) (immich_job_queue_paused))", "")).
-			thresholds(green, at(1, orange)).opt("text", obj{"valueSize": 48})),
-	)
+	return table("Queues", "Every queue by state, as Immich reports it. Zeros show as a dash; failed jobs turn red. A queue "+
+		"that an admin has paused keeps its jobs until it is resumed.",
+		frame(states)).mappings(when(0, "–", "")).
+		transform(obj{"id": "groupingToMatrix", "options": obj{
+			"columnField": "state", "rowField": "queue", "valueField": "Value", "emptyValue": "zero",
+		}}, organize(nil, columns...)).
+		override("Queue", prop("custom.width", 190)).
+		override("Status", prop("custom.cellOptions", obj{"type": "color-text"}), prop("custom.align", "left"),
+			prop("mappings", valueMappings(when(0, "Open", text), when(1, "Paused", orange)))).
+		override("Failed", append([]obj{prop("custom.cellOptions", obj{"type": "color-text"})}, alarm(red)...)...).
+		sortBy(descending("Waiting"))
 }
 
 func server(l *layout) {
 	l.section("Server & exporter", true)
-	l.line(4,
-		span(18, table("Server", "Immich server build and bundled media tooling.",
-			frame("max by (version, build, nodejs, ffmpeg, imagemagick, libvips, exiftool) (immich_server_info)")).
-			unit("string").
-			transform(organize([]string{"Time", "Value"},
-				col("version", "Version"), col("build", "Build"), col("nodejs", "Node.js"), col("ffmpeg", "FFmpeg"),
-				col("imagemagick", "ImageMagick"), col("libvips", "libvips"), col("exiftool", "ExifTool")))),
-		span(6, stat("Exporter version", "immich-exporter build.",
-			latest("max by (version) (immich_exporter_build_info)", "{{version}}")).
-			unit("none").color(text).opt("textMode", "name").opt("text", obj{"valueSize": 28})),
-	)
+	l.line(4, span(24, serverInfo()))
 	l.line(8,
-		span(7, timeseries("Refresh duration", "How long exporter refreshes of the Immich API take: the average "+
+		span(6, timeseries("Refresh duration", "How long exporter refreshes of the Immich API take: the average "+
 			"and the slowest per interval.", seriesStyle{},
 			series("max(avg_over_time(immich_exporter_last_scrape_duration_seconds[$__interval]))", "Typical"),
 			series("max(max_over_time(immich_exporter_last_scrape_duration_seconds[$__interval]))", "Slowest")).
@@ -609,80 +619,140 @@ func server(l *layout) {
 			override("Typical", prop("color", fixed(blue))).
 			override("Slowest", prop("color", fixed(text)), prop("custom.fillOpacity", 0),
 				prop("custom.lineStyle", obj{"fill": "dash", "dash": []int{6, 4}}))),
-		span(7, timeseries("Collector errors", "Exporter collector runs that failed, per interval (at least an hour). "+
+		span(6, timeseries("Collector errors", "Exporter collector runs that failed, per interval (at least an hour). "+
 			"A refresh that cannot reach Immich counts once.",
 			seriesStyle{noLegend: true, bars: true},
 			series("sum(increase(immich_exporter_scrape_errors_total[$__interval]))", "Errors")).color(red).every("1h")),
-		span(10, collectors()),
+		span(12, collectors()),
 	)
-	l.line(8,
-		span(7, integrity()),
-		span(7, backups()),
-		span(10, futoBackups()),
+	l.line(5,
+		span(6, integrity()),
+		span(6, backups()),
+		span(12, futoBackups()),
 	)
-	replace := func(regex, with string) obj {
-		return obj{"id": "renameByRegex", "options": obj{"regex": regex, "renamePattern": with}}
+	l.line(5,
+		span(12, features()),
+		span(6, list("Settings", "Server settings that shape retention and face grouping.",
+			latest("max(immich_config_trash_days)", "Trash kept for"),
+			latest("max(immich_config_user_delete_delay_days)", "Deleted users kept for"),
+			latest("max(immich_config_min_faces)", "A person needs")).
+			unit("suffix: days").override("A person needs", prop("unit", "suffix: faces"))),
+		span(6, list("Access & automation", "Sessions and API keys of the API key's owner, and Immich's workflows and plugins.",
+			latest("max(immich_sessions)", "Sessions"),
+			latest("max(immich_api_keys)", "API keys"),
+			latest("sum(max by (enabled) (immich_workflows))", "Workflows"),
+			latest("max(immich_plugins)", "Plugins"))),
+	)
+}
+
+// serverInfo is one line about what runs: Immich and its media tooling, since when, and the exporter.
+func serverInfo() *panel {
+	age := func(more ...obj) []obj {
+		return append([]obj{prop("unit", duration), prop("decimals", 0), prop("custom.align", "left")}, more...)
 	}
-	unsnake := replace("^(.*)_(.*)$", "$1 $2")
-	// Settings lists eight values, which eight grid rows clip.
-	l.line(10,
-		span(12, stat("Features", "Server features enabled in Immich. FUTO Backups is always on from Immich 4; "+
-			"the FUTO backups panel shows whether any backup is set up.",
-			latest("max by (feature) (immich_server_feature)", "{{feature}}")).
-			unit("none").mappings(when(0, "Off", text), when(1, "On", green)).
-			opt("textMode", "value_and_name").opt("text", obj{"titleSize": 13, "valueSize": 22}).
-			transform(unsnake, unsnake, replace("^backups$", "FUTO Backups"))),
-		span(12, grid("Settings", "Server settings that shape retention and face grouping, maintenance mode, how long "+
-			"the running version has been up, and the age of Immich's last check for new releases (orange after a week, "+
-			"when the update status is withheld as stale).",
-			latest("max(immich_config_trash_days)", "Trash retention (days)"),
-			latest("max(immich_config_user_delete_delay_days)", "User delete delay (days)"),
-			latest("max(immich_config_min_faces)", "Min faces per person"),
-			latest("max(immich_server_licensed)", "Licensed"),
-			latest("max(immich_server_onboarded)", "Onboarded"),
-			latest("max(immich_server_maintenance_mode)", "Maintenance mode"),
-			latest("time() - max(immich_server_version_installed_timestamp_seconds)", "Version running for"),
-			latest("time() - max(immich_server_version_check_timestamp_seconds)", "Last release check")).
-			unit("none").color(text).opt("orientation", "horizontal").
-			override("Licensed", prop("mappings", valueMappings(when(0, "No", text), when(1, "Yes", text)))).
-			override("Onboarded", prop("mappings", valueMappings(when(0, "No", text), when(1, "Yes", text)))).
-			override("Maintenance mode", prop("mappings", valueMappings(when(0, "Off", text), when(1, "On", orange)))).
-			override("Version running for", prop("unit", duration), prop("decimals", 0)).
-			override("Last release check", prop("unit", duration), prop("decimals", 0),
-				prop("color", obj{"mode": "thresholds"}), prop("thresholds", steps(text, at(7*24*60*60, orange))))),
-	)
+	const wide = 120 // a fixed width: a higher minimum would widen the table on a laptop
+	return table("Server", "The Immich build and its media tooling, how long this version has been running, the age of "+
+		"Immich's last check for new releases (orange after a week, when the update status is withheld as stale), and the "+
+		"version of immich-exporter.",
+		frame("max by (version, build, nodejs, ffmpeg, imagemagick, libvips, exiftool) (immich_server_info)"),
+		frame("time() - max(immich_server_version_installed_timestamp_seconds)"),
+		frame("time() - max(immich_server_version_check_timestamp_seconds)"),
+		frame(`max by (exporter) (label_replace(immich_exporter_build_info, "exporter", "$1", "version", "(.+)"))`)).
+		unit("string").
+		transform(obj{"id": "merge", "options": obj{}}, organize([]string{"Time", "Value #A", "Value #D"},
+			col("version", "Immich"), col("Value #B", "Running for"), col("Value #C", "Release check"),
+			col("exporter", "Exporter"), col("build", "Build"), col("nodejs", "Node.js"), col("ffmpeg", "FFmpeg"),
+			col("imagemagick", "ImageMagick"), col("libvips", "libvips"), col("exiftool", "ExifTool"))).
+		override("Running for", age()...).
+		override("Release check", age(prop("custom.width", wide), prop("custom.cellOptions", obj{"type": "color-text"}),
+			prop("color", obj{"mode": "thresholds"}), prop("thresholds", steps(text, at(7*day, orange))))...).
+		override("Build", prop("custom.width", wide)).
+		override("ImageMagick", prop("custom.width", wide))
+}
+
+// feature is a switch of Immich: the flag it reports, and what people call it.
+type feature struct{ flag, name string }
+
+// serverFeatures groups Immich's switches by what they serve: finding things, the library, and access.
+var serverFeatures = [][]feature{
+	{
+		{"search", "Search"},
+		{"smart_search", "Smart search"},
+		{"ocr", "OCR"},
+		{"facial_recognition", "Facial recognition"},
+		{"import_faces", "Import faces"},
+		{"duplicate_detection", "Duplicates"},
+	},
+	{
+		{"map", "Map"},
+		{"reverse_geocoding", "Geocoding"},
+		{"trash", "Trash"},
+		{"sidecar", "Sidecar files"},
+		{"realtime_transcoding", "Live transcoding"},
+		{"backups", "FUTO Backups"},
+	},
+	{
+		{"password_login", "Password login"},
+		{"oauth", "OAuth"},
+		{"oauth_auto_launch", "OAuth auto launch"},
+		{"email", "Email"},
+		{"config_file", "Config file"},
+		{"licensed", "Licensed"},
+	},
+}
+
+// features is a checklist: a green tick is on, a muted dash is off, and no mark means this Immich doesn't have it.
+func features() *panel {
+	var elements []obj
+	width := 100 / float64(len(serverFeatures))
+	for i, group := range serverFeatures {
+		height := 100 / float64(len(group))
+		for j, f := range group {
+			left, top := width*float64(i), height*float64(j)
+			elements = append(elements,
+				reading(f.name+" mark", f.flag, f.flag, " ", 15, "center", scaled(left, top, 4, height)),
+				label(f.name, f.name, 13, "left", scaled(left+4.5, top, width-4.5, height), fieldColor(f.flag+" name", muted)))
+		}
+	}
+	const flags = `max by (feature) (immich_server_feature)` +
+		` or label_replace(max(immich_server_licensed), "feature", "licensed", "", "")`
+	return canvas("Features", "What is switched on in Immich. FUTO Backups is always on from Immich 4; the FUTO backups "+
+		"panel shows whether any backup is set up.", elements,
+		latest(flags, "{{feature}}"), latest(flags, "{{feature}} name")).
+		overrideMatching("^[a-z_]+$", prop("mappings", valueMappings(when(0, "–", muted), when(1, "✓", green)))).
+		overrideMatching("^.* name$", prop("thresholds", steps(muted, at(1, text))))
 }
 
 // integrity shows what Immich's own integrity checks flagged on their latest run.
 func integrity() *panel {
-	return bars("Integrity checks", "Files Immich's integrity checks flagged on their latest run: originals missing "+
-		"on disk, files in the library folders Immich doesn't track, and originals whose checksum changed.",
+	found := func(color string) obj { return prop("thresholds", steps(muted, at(1, color))) }
+	return list("Integrity checks", "Files Immich's integrity checks flagged on their latest run: originals missing "+
+		"on disk, originals whose checksum changed, and files in the library folders Immich doesn't track. Offline assets "+
+		"are files of an external library that are gone.",
 		latest(`max(immich_integrity_issues{type="missing_file"})`, "Missing files"),
 		latest(`max(immich_integrity_issues{type="checksum_mismatch"})`, "Changed files"),
-		latest(`max(immich_integrity_issues{type="untracked_file"})`, "Untracked files")).
-		override("Missing files", flag(red)...).
-		override("Changed files", flag(red)...).
-		override("Untracked files", flag(orange)...)
+		latest(`max(immich_integrity_issues{type="untracked_file"})`, "Untracked files"),
+		latest("max(immich_assets_offline)", "Offline assets")).
+		override("Missing files", found(red)).override("Changed files", found(red)).
+		override("Untracked files", found(orange)).override("Offline assets", found(red))
 }
 
 func backups() *panel {
-	const day = 24 * 60 * 60
-	return grid("Database backups", "Database backups in Immich's backups folder, and the age and size of the newest. "+
+	return list("Database backups", "Database backups in Immich's backups folder, and the age and size of the newest. "+
 		"Immich writes one every night unless its backup job is disabled; the age turns orange after 26 hours.",
 		latest("max(immich_database_backups)", "Backups"),
 		latest("max(immich_database_backups_size_bytes)", "Total size"),
 		latest("time() - max(immich_database_backup_last_timestamp_seconds)", "Newest"),
 		latest("max(immich_database_backup_last_size_bytes)", "Newest size")).
-		opt("orientation", "horizontal").
+		override("Backups", prop("thresholds", steps(orange, at(1, text)))).
 		override("Total size", prop("unit", "bytes")).
 		override("Newest size", prop("unit", "bytes")).
 		override("Newest", prop("unit", duration), prop("decimals", 0), prop("color", obj{"mode": "thresholds"}),
-			prop("thresholds", steps(green, at(26*60*60, orange), at(3*day, red))))
+			prop("thresholds", steps(text, at(26*hour, orange), at(3*day, red))))
 }
 
 // futoBackups tells whether anything is backed up, which Immich 4's always enabled feature does not.
 func futoBackups() *panel {
-	const day = 24 * 60 * 60
 	const missing = "–"
 	return table("FUTO backups", "Backups set up in Immich's FUTO Backups (Immich 4+): how the latest run ended, how long "+
 		"ago, and the size of the repository. The age turns orange after 8 days, which leaves room for a weekly schedule.",
@@ -692,14 +762,14 @@ func futoBackups() *panel {
 		set("noValue", "No backup set up").
 		transform(obj{"id": "merge", "options": obj{}}, organize([]string{"Time", "backup_id", "Value #A"},
 			col("backup", "Backup"), col("status", "Last run"), col("Value #B", "Age"), col("Value #C", "Size"))).
-		override("Last run", prop("custom.cellOptions", obj{"type": "color-text"}), prop("custom.width", 100),
+		override("Last run", prop("custom.cellOptions", obj{"type": "color-text"}),
 			prop("mappings", valueMappings(whenText("complete", "Complete", green), whenText("warn", "Warnings", orange),
 				whenText("failed", "Failed", red), whenText("cancelled", "Canceled", orange),
 				whenText("incomplete", "Incomplete", orange), whenText("never", "Never", orange)))).
 		override("Age", prop("unit", duration), prop("decimals", 0), prop("noValue", missing),
 			prop("custom.cellOptions", obj{"type": "color-text"}), prop("color", obj{"mode": "thresholds"}),
-			prop("thresholds", steps(text, at(8*day, orange))), prop("custom.width", 100)).
-		override("Size", prop("unit", "bytes"), prop("noValue", missing), prop("custom.width", 100))
+			prop("thresholds", steps(text, at(8*day, orange)))).
+		override("Size", prop("unit", "bytes"), prop("noValue", missing))
 }
 
 // collectors lists every exporter collector by how its latest run went: the failing ones, then the slowest.
@@ -719,33 +789,30 @@ func collectors() *panel {
 
 func more(l *layout) {
 	l.section("More", true)
-	// Tall enough for Grafana to lay the tiles out in two rows, wide enough to keep a unit beside its value.
-	l.line(8,
-		span(24, grid("Library extras", "Remaining library counters.",
+	l.line(5,
+		span(8, list("Organization", "Tags, memories and pinned albums.",
 			latest("max(immich_tags)", "Tags"),
 			latest("max(immich_tags_root)", "Top-level tags"),
 			latest("max(immich_memories)", "Memories"),
-			latest("max(immich_albums_pinned)", "Pinned albums"),
+			latest("max(immich_albums_pinned)", "Pinned albums"))),
+		span(8, list("Duplicates & stacks", "Duplicates Immich found, and assets grouped into stacks.",
 			latest("max(immich_duplicate_sets)", "Duplicate groups"),
 			latest("max(immich_duplicate_assets)", "Duplicate assets"),
 			latest("max(immich_stacks)", "Stacks"),
-			latest("max(immich_stacked_assets)", "Stacked assets"),
-			latest("max(immich_libraries)", "External libraries"),
-			latest("sum(max by (library_id) (immich_library_assets))", "External library assets"),
-			latest("sum(max by (library_id) (immich_library_usage_bytes))", "External library size"),
-			latest("sum(max by (enabled) (immich_workflows))", "Workflows"),
-			latest("max(immich_plugins)", "Plugins"),
-			latest("max(immich_api_keys)", "API keys"),
-			latest("max(immich_sessions)", "Sessions"),
-			latest("max(immich_notifications_unread)", "Unread notifications")).
-			override("External library size", prop("unit", "bytes"))),
+			latest("max(immich_stacked_assets)", "Stacked assets"))),
+		span(8, list("External libraries", "Folders Immich reads without importing them. Offline assets are missing on disk.",
+			latest("max(immich_libraries)", "Libraries"),
+			latest("sum(max by (library_id) (immich_library_assets))", "Assets"),
+			latest("sum(max by (library_id) (immich_library_usage_bytes))", "Size"),
+			latest("max(immich_assets_offline)", "Offline assets")).
+			override("Size", prop("unit", "bytes")).
+			override("Offline assets", prop("thresholds", steps(muted, at(1, red))))),
 	)
-	l.line(8,
+	l.line(6,
 		span(12, fileSizes()),
-		span(12, rings("Metadata", "Share of the API key owner's visible assets whose EXIF names a camera, and share showing at "+
-			"least one recognized person (Immich 3.2+).",
-			latest("max(immich_assets_with_camera) / clamp_min(sum(max by (size) (immich_assets_by_file_size)), 1)", "Camera EXIF"),
-			latest("max(immich_assets_with_people) / clamp_min(sum(max by (size) (immich_assets_by_file_size)), 1)", "Recognized people"))),
+		span(12, bars("Star ratings", "Rated assets by star rating. Unrated assets are left out so the scale stays readable.",
+			latest(`max by (rating) (immich_assets_by_rating{rating!="unrated"})`, "{{rating}} ★")).
+			color(gold).thresholds(gold)),
 	)
 }
 

@@ -1,13 +1,14 @@
 name: API drift
 
-# Checks every Immich API call the exporter makes against Immich's OpenAPI spec: of the latest release, which users
-# upgrade to, and of the main branch, which shows what the next release changes.
+# Checks every Immich API call the exporter makes, and the feature flags the dashboard lists, against Immich's OpenAPI
+# spec: of the latest release, which users upgrade to, and of the main branch, which shows what the next release changes.
 on:
   schedule:
     - cron: "23 4 * * 1"
   pull_request:
     paths:
       - internal/**
+      - grafana/*.go
       - .github/workflows/api-drift.yml
   workflow_dispatch:
 
@@ -44,10 +45,13 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/immich-openapi.json" \
             "https://raw.githubusercontent.com/immich-app/immich/$ref/open-api/immich-openapi-specs.json"
           echo "Immich \`$ref\`" >>"$GITHUB_STEP_SUMMARY"
-      - name: check the exporter's API calls
+      - name: check the exporter's API calls and the dashboard's features
         env:
           IMMICH_OPENAPI_SPEC: ${{ runner.temp }}/immich-openapi.json
-        # The grep fails the step if the test was renamed or skipped, which go test alone reports as a pass.
+        # The grep fails the step if a test was renamed or skipped, which go test alone reports as a pass.
         run: |
-          go test ./internal/exporter -run '^TestImmichAPIMatchesOpenAPI$' -count=1 -v | tee "$RUNNER_TEMP/drift.log"
-          grep -q -- '--- PASS: TestImmichAPIMatchesOpenAPI' "$RUNNER_TEMP/drift.log"
+          go test ./internal/exporter ./grafana -count=1 -v \
+            -run '^(TestImmichAPIMatchesOpenAPI|TestFeaturesPanelListsEveryFlag)$' | tee "$RUNNER_TEMP/drift.log"
+          for test in TestImmichAPIMatchesOpenAPI TestFeaturesPanelListsEveryFlag; do
+            grep -q -- "--- PASS: $test" "$RUNNER_TEMP/drift.log"
+          done
