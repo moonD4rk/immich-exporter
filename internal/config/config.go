@@ -27,11 +27,12 @@ type Config struct {
 // IMMICH_API_TOKEN or token_file over an inline token (a YAML file is easy to
 // commit to git by accident).
 type Immich struct {
-	BaseURL   string `yaml:"base_url"`
-	Host      string `yaml:"host"`
-	Port      string `yaml:"port"`
-	Token     string `yaml:"token"`
-	TokenFile string `yaml:"token_file"`
+	BaseURL            string `yaml:"base_url"`
+	Host               string `yaml:"host"`
+	Port               string `yaml:"port"`
+	Token              string `yaml:"token"`
+	TokenFile          string `yaml:"token_file"`
+	InsecureSkipVerify bool   `yaml:"insecure_skip_verify"`
 }
 
 // Web controls the metrics HTTP server.

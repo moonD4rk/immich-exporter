@@ -15,6 +15,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -55,6 +56,7 @@ type appFlags struct {
 	baseURL           *string
 	host, port        *string
 	tokenFile         *string
+	skipVerify        *bool
 	interval          *time.Duration
 	breakdownInterval *time.Duration
 	requestTimeout    *time.Duration
@@ -106,9 +108,12 @@ func main() {
 	if *flags.fanoutConcurrency < 1 {
 		*flags.fanoutConcurrency = 1
 	}
+	if *flags.skipVerify {
+		logger.Warn("Immich's certificate is not checked: whoever answers at its address gets the API key")
+	}
 
 	c := immich.New(base.String(), token, "immich-exporter/"+version,
-		&http.Client{Timeout: *flags.requestTimeout, Transport: transport(*flags.fanoutConcurrency)})
+		&http.Client{Timeout: *flags.requestTimeout, Transport: transport(*flags.fanoutConcurrency, *flags.skipVerify)})
 	exp := exporter.New(c, version, exporterConfig(flags))
 
 	reg := prometheus.NewRegistry()
@@ -141,13 +146,16 @@ func main() {
 }
 
 // transport keeps a connection per fan-out request: the default of two would redo the TLS handshake for the rest.
-func transport(conns int) http.RoundTripper {
+func transport(conns int, skipVerify bool) http.RoundTripper {
 	t, ok := http.DefaultTransport.(*http.Transport)
 	if !ok {
 		return http.DefaultTransport
 	}
 	t = t.Clone()
 	t.MaxIdleConnsPerHost = conns
+	if skipVerify {
+		t.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // only when the operator asks for it.
+	}
 	return t
 }
 
@@ -167,6 +175,7 @@ func registerFlags(app *kingpin.Application, cfg *config.Config) *appFlags {
 		host:              app.Flag("immich.host", "Immich server host.").Default(cfg.Immich.Host).Envar("IMMICH_HOST").String(),
 		port:              app.Flag("immich.port", "Immich server port.").Default(cfg.Immich.Port).Envar("IMMICH_PORT").String(),
 		tokenFile:         app.Flag("immich.token-file", "File holding the API token, e.g. a mounted secret.").Default(cfg.Immich.TokenFile).Envar("IMMICH_API_TOKEN_FILE").String(),
+		skipVerify:        app.Flag("immich.insecure-skip-verify", "Accept any certificate from Immich. SSL_CERT_FILE, which names one to trust, is safer.").Default(strconv.FormatBool(cfg.Immich.InsecureSkipVerify)).Envar("IMMICH_INSECURE_SKIP_VERIFY").Bool(),
 		interval:          app.Flag("scrape-interval", "Cheap-metric poll interval.").Default(durDefault("SCRAPE_INTERVAL_SECONDS", cfg.Scrape.Interval)).Envar("SCRAPE_INTERVAL").Duration(),
 		breakdownInterval: app.Flag("breakdown-interval", "Expensive fan-out refresh interval.").Default(durDefault("BREAKDOWN_INTERVAL_SECONDS", cfg.Scrape.BreakdownInterval)).Envar("BREAKDOWN_INTERVAL").Duration(),
 		requestTimeout:    app.Flag("request-timeout", "Per-request HTTP timeout.").Default(durDefault("REQUEST_TIMEOUT_SECONDS", cfg.Scrape.RequestTimeout)).Envar("REQUEST_TIMEOUT").Duration(),
