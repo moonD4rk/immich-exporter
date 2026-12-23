@@ -6,16 +6,16 @@ Immich's built-in telemetry measures how the server performs; this dashboard sho
 
 ## Rows
 
-- **Status**: exporter and API key, last refresh, disk usage and when the disk fills up, queued and failed jobs
-- **Library**: assets, photos, videos, library size, people and albums with their growth; new assets, storage by type, assets by year, asset states and star ratings
+- **Status**: whether Immich is up and its version, the age of the newest database backup, disk usage and when the disk fills up, queued and failed jobs, and the exporter. A value takes a color only when it needs attention.
+- **Library**: assets, photos, videos, library size, people and albums with their growth; new assets, storage by type, how many assets have a camera, a place, an album or a face, assets by year and asset states
 - **Places**: a world map, geotagged assets, countries, states and cities
 - **Cameras & lenses**: makes, models and lenses
 - **People**: named, unnamed and hidden people, top people and naming progress
-- **Albums & sharing**: albums, shared links and partner sharing
+- **Albums & sharing**: albums, share links and partners
 - **Users & storage**: disk usage, and assets, storage and quota per user
-- **Jobs**: the processing pipeline, backlog over time and every queue
-- **Server & exporter**: version, refresh health, per-collector status, integrity checks, database backups, FUTO backups, features and settings
-- **More**: library extras, file sizes and metadata coverage
+- **Jobs**: the processing pipeline, the backlog over time, and every queue with its paused state
+- **Server & exporter**: versions, refresh health, per-collector status, integrity checks, database backups, FUTO backups, features, settings, sessions and API keys
+- **More**: tags and memories, duplicates and stacks, external libraries, file sizes and star ratings
 
 ## Setup
 

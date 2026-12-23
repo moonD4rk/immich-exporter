@@ -3,6 +3,7 @@ package grafana
 import (
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 )
@@ -12,7 +13,7 @@ import (
 type obj = map[string]any
 
 // Colors carry meaning: blue for volume, purple for a second category, gold for star ratings, text for neutral
-// counts, and green, orange and red only for health.
+// counts, muted for what is off or zero, and green, orange and red only for health.
 const (
 	blue   = "blue"
 	purple = "purple"
@@ -24,6 +25,8 @@ const (
 	// faint and tint are fixed, so they suit both themes: a grey outline and Grafana's blue as a light wash.
 	faint = "rgba(128, 128, 128, 0.35)"
 	tint  = "rgba(87, 148, 242, 0.16)"
+	// muted is as far from the light theme's background as from the dark one's.
+	muted = "rgb(124, 124, 130)"
 )
 
 const gridWidth = 24
@@ -80,6 +83,7 @@ type panel struct {
 	Datasource      obj         `json:"datasource"`
 	Targets         []obj       `json:"targets"`
 	Interval        string      `json:"interval,omitempty"`
+	MaxDataPoints   int         `json:"maxDataPoints,omitempty"`
 	FieldConfig     fieldConfig `json:"fieldConfig"`
 	Options         obj         `json:"options"`
 	Transformations []obj       `json:"transformations,omitempty"`
@@ -168,7 +172,11 @@ func steps(base string, levels ...level) obj {
 	return obj{"mode": "absolute", "steps": s}
 }
 
-type mapping struct{ value, text, color string }
+// mapping replaces one value, or every value from one bound to another, by a text.
+type mapping struct {
+	value, text, color string
+	from, to           any
+}
 
 func when(value int, txt, color string) mapping { return whenText(strconv.Itoa(value), txt, color) }
 
@@ -176,16 +184,31 @@ func whenText(value, txt, color string) mapping {
 	return mapping{value: value, text: txt, color: color}
 }
 
+func whenBelow(limit float64, txt, color string) mapping {
+	return mapping{from: 0, to: limit, text: txt, color: color}
+}
+
+func whenFrom(limit float64, txt, color string) mapping {
+	return mapping{from: limit, text: txt, color: color}
+}
+
 func valueMappings(ms ...mapping) []obj {
-	options := obj{}
+	values, out := obj{}, []obj{}
 	for i, m := range ms {
-		o := obj{"text": m.text, "index": i}
+		result := obj{"text": m.text, "index": i}
 		if m.color != "" {
-			o["color"] = m.color
+			result["color"] = m.color
 		}
-		options[m.value] = o
+		if m.from == nil {
+			values[m.value] = result
+		} else {
+			out = append(out, obj{"type": "range", "options": obj{"from": m.from, "to": m.to, "result": result}})
+		}
 	}
-	return []obj{{"type": "value", "options": options}}
+	if len(values) > 0 {
+		out = append(out, obj{"type": "value", "options": values})
+	}
+	return out
 }
 
 func prop(id string, v any) obj { return obj{"id": id, "value": v} }
@@ -208,52 +231,53 @@ func stat(title, desc string, targets ...target) *panel {
 	return p
 }
 
-// count is a neutral stat of one instant value.
-func count(title, desc, expr, color string) *panel {
-	return stat(title, desc, latest(expr, "")).color(color)
+// figure is a tile that carries its name inside, where a narrow tile wraps it instead of cutting it off.
+func figure(name, desc string, size int, t target) *panel {
+	t.legend = name
+	return stat("", desc, t).opt("textMode", "value_and_name").opt("wideLayout", false).
+		opt("text", obj{"titleSize": 13, "valueSize": size})
 }
 
-// status maps a 0/1 health series to words, red when down.
-func status(title, desc, expr, ok, bad string) *panel {
-	return stat(title, desc, latest(expr, "")).unit("none").
-		mappings(when(0, bad, red), when(1, ok, green)).thresholds(red, at(1, green))
+// tile is a figure of the newest value. Without a value Grafana drops the name as well, so a missing one reads as -1.
+func tile(name, desc, expr string, size int, ms ...mapping) *panel {
+	return figure(name, desc, size, latest(expr+" or vector(-1)", "")).mappings(append(ms, noData())...)
 }
 
-// kpi is a headline number with its change over the selected range and, for a number that grows steadily, a
-// sparkline of the range. A sparkline scales to its own range, so on a count that rarely moves one new album
-// would draw a cliff.
-func kpi(title, desc, expr string, sparkline bool) *panel {
-	p := stat(title, desc, series(expr, "")).color(blue)
-	p.Options["showPercentChange"] = true
-	if sparkline {
-		p.Options["graphMode"] = "area"
-	}
+func noData() mapping { return when(-1, "No data", muted) }
+
+// count is a tile with one number of the library.
+func count(name, desc, expr, color string) *panel { return tile(name, desc, expr, 24).color(color) }
+
+// kpi is a headline number with its change over the selected range.
+func kpi(name, desc, expr, color string) *panel {
+	p := figure(name, desc, 34, series(expr, "")).thresholds(muted, at(0, color)).opt("showPercentChange", true).
+		set("noValue", name+": –")
+	// The number is the range's last step, and at a tile's width a step takes hours.
+	p.MaxDataPoints = 1000
 	return p
 }
 
-// grid lists several labeled values in one panel, for leftover single numbers.
-func grid(title, desc string, targets ...target) *panel {
-	p := stat(title, desc, targets...).color(blue)
-	p.Options["textMode"] = "value_and_name"
-	p.Options["text"] = obj{"titleSize": 13, "valueSize": 26}
+// vital is a frameless reading in the header, neutral until its value needs attention.
+func vital(name, desc, expr string, ms ...mapping) *panel {
+	p := tile(name, desc, expr, 20, ms...)
+	p.Transparent = true
 	return p
+}
+
+// list shows one named value per line, with zeros muted so that what the library really has stands out.
+func list(title, desc string, targets ...target) *panel {
+	return stat(title, desc, targets...).thresholds(muted, at(1, text)).
+		opt("textMode", "value_and_name").opt("orientation", "horizontal").
+		opt("text", obj{"titleSize": 13, "valueSize": 18})
 }
 
 type seriesStyle struct {
 	stacked, bars, noLegend bool
 	signed                  bool // the axis may go below zero
-	smooth                  bool // a curve rather than straight segments, for totals that only grow
-	lineWidth               int
 }
 
 func timeseries(title, desc string, style seriesStyle, targets ...target) *panel {
-	lineWidth, fill, gradient, drawStyle, stacking, interpolation := 2, 16, "opacity", "line", "none", "linear"
-	if style.smooth {
-		fill, interpolation = 28, "smooth"
-	}
-	if style.lineWidth > 0 {
-		lineWidth = style.lineWidth
-	}
+	lineWidth, fill, gradient, drawStyle, stacking := 2, 16, "opacity", "line", "none"
 	if style.stacked {
 		// Stacked parts of a whole need solid fills to read as areas.
 		fill, stacking = 40, "normal"
@@ -263,7 +287,7 @@ func timeseries(title, desc string, style seriesStyle, targets ...target) *panel
 		lineWidth, fill, gradient, drawStyle = 0, 80, "none", "bars"
 	}
 	custom := obj{
-		"drawStyle": drawStyle, "lineInterpolation": interpolation, "lineWidth": lineWidth, "fillOpacity": fill,
+		"drawStyle": drawStyle, "lineInterpolation": "linear", "lineWidth": lineWidth, "fillOpacity": fill,
 		"gradientMode": gradient, "showPoints": "never", "pointSize": 4, "spanNulls": true, "insertNulls": false,
 		"barAlignment": 0, "stacking": obj{"mode": stacking, "group": "A"}, "axisPlacement": "auto", "axisLabel": "",
 		"axisBorderShow": false, "axisCenteredZero": false, "scaleDistribution": obj{"type": "linear"},
@@ -295,21 +319,6 @@ func gauge(title, desc string, targets ...target) *panel {
 	return p
 }
 
-// rings shows shares of a whole as blue progress rings, one per series. Grafana 13 draws circles; earlier
-// releases draw the classic arc.
-func rings(title, desc string, targets ...target) *panel {
-	p := newPanel("gauge", title, desc, targets...)
-	p.set("unit", "percentunit").set("decimals", 0).set("min", 0).set("max", 1).
-		set("color", fixed(blue)).set("thresholds", steps(blue))
-	p.Options = obj{
-		"reduceOptions": reduceLast(), "orientation": "auto", "showThresholdLabels": false, "showThresholdMarkers": false,
-		"sizing": "auto", "minVizWidth": 60, "minVizHeight": 60,
-		"shape": "circle", "barShape": "rounded", "barWidthFactor": 0.35, "sparkline": false, "endpointMarker": "none",
-		"effects": obj{"gradient": true},
-	}
-	return p
-}
-
 // bars is a horizontal bar gauge: one solid bar per series, all in one color on a common scale.
 func bars(title, desc string, targets ...target) *panel {
 	p := newPanel("bargauge", title, desc, targets...)
@@ -317,7 +326,7 @@ func bars(title, desc string, targets ...target) *panel {
 	p.Options = obj{
 		"reduceOptions": reduceLast(), "orientation": "horizontal", "displayMode": "gradient", "valueMode": "text",
 		"namePlacement": "left", "showUnfilled": true, "sizing": "manual",
-		"minVizWidth": 8, "minVizHeight": 16, "maxVizHeight": 22,
+		"minVizWidth": 8, "minVizHeight": 14, "maxVizHeight": 18, "text": obj{"titleSize": 12, "valueSize": 15},
 	}
 	return p
 }
@@ -327,10 +336,14 @@ func alarm(color string) []obj {
 	return []obj{prop("color", obj{"mode": "thresholds"}), prop("thresholds", steps(text, at(1, color)))}
 }
 
-// flag colors one bar of a bar gauge once it reaches 1. Below that the bar is transparent: a bar gauge draws even a
-// zero as a sliver, which a fixed color would paint as an alarm.
+// flag colors one bar of a bar gauge from its first count on. A zero stays transparent: a bar gauge draws even that as
+// a sliver, which a fixed color would paint as an alarm.
 func flag(color string) []obj {
-	return []obj{prop("color", obj{"mode": "thresholds"}), prop("thresholds", steps("transparent", at(1, color)))}
+	// A bar fades from one step to the next: two steps right at its start leave it solid.
+	return []obj{
+		prop("color", obj{"mode": "thresholds"}),
+		prop("thresholds", steps("transparent", at(0.001, color), at(0.002, color))),
+	}
 }
 
 // Grafana's own minimum of 150px pushes the last columns out of view on a laptop with the menu open.
@@ -450,9 +463,14 @@ func pinned(left, up, width, height float64) obj {
 func scaled(left, top, width, height float64) obj {
 	return obj{
 		"constraint": obj{"horizontal": "scale", "vertical": "scale"},
-		"placement":  obj{"left": left, "top": top, "right": 100 - left - width, "bottom": 100 - top - height},
+		"placement": obj{
+			"left": rounded(left), "top": rounded(top), "right": rounded(100 - left - width), "bottom": rounded(100 - top - height),
+		},
 	}
 }
+
+// rounded keeps dashboard.json the same on every machine: arm64 and amd64 compute different last digits.
+func rounded(percent float64) float64 { return float64(int(math.Round(percent*100))) / 100 }
 
 func element(kind, name string, at, config obj) obj {
 	e := obj{
@@ -467,9 +485,13 @@ func element(kind, name string, at, config obj) obj {
 // fieldColor is the color a field's thresholds and mappings give its latest value.
 func fieldColor(field, fallback string) obj { return obj{"fixed": fallback, "field": field} }
 
-// label is fixed canvas text in the theme's text color.
-func label(name, s string, size int, align string, at obj) obj {
-	return element("text", name, at, obj{"text": obj{"mode": "fixed", "fixed": s}, "size": size, "align": align, "valign": "middle"})
+// label is fixed canvas text, in the theme's text color unless color says otherwise.
+func label(name, s string, size int, align string, at obj, color ...obj) obj {
+	config := obj{"text": obj{"mode": "fixed", "fixed": s}, "size": size, "align": align, "valign": "middle"}
+	if len(color) > 0 {
+		config["color"] = color[0]
+	}
+	return element("text", name, at, config)
 }
 
 // reading is a field's latest value as canvas text, or fallback while the field is missing, in the theme's text
@@ -505,11 +527,12 @@ func link(target string, color obj, width float64) obj {
 }
 
 type cell struct {
-	w int
-	p *panel
+	w      int
+	panels []*panel
 }
 
-func span(w int, p *panel) cell { return cell{w: w, p: p} }
+// span is one cell of a line. Several panels share its height, one below the other.
+func span(w int, panels ...*panel) cell { return cell{w: w, panels: panels} }
 
 // layout places panels on Grafana's 24-column grid, one line at a time, under rows that may start collapsed.
 type layout struct {
@@ -542,12 +565,18 @@ func (l *layout) line(h int, cells ...cell) {
 	}
 	x := 0
 	for _, c := range cells {
-		c.p.ID = l.nextID()
-		c.p.GridPos = gridPos{H: h, W: c.w, X: x, Y: y}
-		if l.open != nil {
-			l.open.Panels = append(l.open.Panels, c.p)
-		} else {
-			l.items = append(l.items, c.p)
+		each := h / len(c.panels)
+		if each*len(c.panels) != h {
+			panic(fmt.Sprintf("%d panels can't share the %d rows of the line at y=%d", len(c.panels), h, y))
+		}
+		for i, p := range c.panels {
+			p.ID = l.nextID()
+			p.GridPos = gridPos{H: each, W: c.w, X: x, Y: y + i*each}
+			if l.open != nil {
+				l.open.Panels = append(l.open.Panels, p)
+			} else {
+				l.items = append(l.items, p)
+			}
 		}
 		x += c.w
 	}

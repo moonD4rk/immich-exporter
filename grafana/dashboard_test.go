@@ -126,7 +126,7 @@ func loadQueries(t *testing.T) (*dashboard, []query) {
 					ds = tg.Datasource
 				}
 				q := query{
-					name:         fmt.Sprintf("%d %s %s", p.ID, p.Title, tg.RefID),
+					name:         fmt.Sprintf("%d %s %s", p.ID, cmp.Or(p.Title, tg.LegendFormat), tg.RefID),
 					expr:         grafanaVars.Replace(tg.Expr),
 					template:     tg.Expr,
 					minInterval:  time.Duration(minInterval),
@@ -400,6 +400,43 @@ func TestPipelineStages(t *testing.T) {
 			if !boxes[next] {
 				t.Errorf("pipeline box %q feeds %q, which has no box", s.name, next)
 			}
+		}
+	}
+}
+
+// The Features panel places every flag by hand, so one that Immich adds would go unseen.
+func TestFeaturesPanelListsEveryFlag(t *testing.T) {
+	path := os.Getenv("IMMICH_OPENAPI_SPEC")
+	if path == "" {
+		t.Skip("set IMMICH_OPENAPI_SPEC to Immich's OpenAPI spec to check the panel against its feature flags")
+	}
+	raw, err := os.ReadFile(path) //nolint:gosec // the path is the developer's own.
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec struct {
+		Components struct {
+			Schemas map[string]struct {
+				Properties map[string]any `json:"properties"`
+			} `json:"schemas"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(raw, &spec); err != nil {
+		t.Fatalf("parse %s: %v", path, err)
+	}
+	listed := map[string]bool{}
+	for _, group := range serverFeatures {
+		for _, f := range group {
+			listed[strings.ReplaceAll(f.flag, "_", "")] = true
+		}
+	}
+	flags := spec.Components.Schemas["ServerFeaturesDto"].Properties
+	if len(flags) == 0 {
+		t.Fatal("the spec has no ServerFeaturesDto: find out where Immich reports its features now")
+	}
+	for name := range flags {
+		if !listed[strings.ToLower(name)] {
+			t.Errorf("Immich reports the feature %s, which serverFeatures does not list", name)
 		}
 	}
 }

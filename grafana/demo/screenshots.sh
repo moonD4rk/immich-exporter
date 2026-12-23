@@ -43,8 +43,8 @@ jq '.panels |= (reduce .[] as $p ({off: 0, out: []}; . as $s
 
 # Each image runs from one row title to the next (empty = the dashboard's edge); a grid row renders 38px
 # tall. Renders leave out the dashboard controls and are cut above Grafana's badge.
-# Pages render 1600px wide, where every status tile's title fits, at twice the pixel density for
-# high-density screens, and are saved as lossless WebP, a third the size of the same PNG.
+# Pages render 1600px wide, a common desktop width, at twice the pixel density for high-density screens, and are
+# saved as lossless WebP, a third the size of the same PNG.
 width=1600 scale=2
 bands=(
   "overview||Places"
