@@ -334,7 +334,7 @@ func flag(color string) []obj {
 }
 
 // Grafana's own minimum of 150px pushes the last columns out of view on a laptop with the menu open.
-const minColumn, minBarColumn = 80, 100
+const minColumn = 80
 
 func table(title, desc string, targets ...target) *panel {
 	p := newPanel("table", title, desc, targets...)
@@ -370,7 +370,7 @@ func (p *panel) sortBy(orders ...order) *panel {
 func barCell(unit string) []obj {
 	props := []obj{
 		prop("custom.cellOptions", obj{"type": "gauge", "mode": "basic", "valueDisplayMode": "text"}),
-		prop("color", fixed(blue)), prop("custom.minWidth", minBarColumn),
+		prop("color", fixed(blue)),
 	}
 	if unit != "" {
 		props = append(props, prop("unit", unit))

@@ -2871,10 +2871,6 @@
                   "fixedColor": "blue",
                   "mode": "fixed"
                 }
-              },
-              {
-                "id": "custom.minWidth",
-                "value": 100
               }
             ]
           }
@@ -2995,10 +2991,6 @@
                   "fixedColor": "blue",
                   "mode": "fixed"
                 }
-              },
-              {
-                "id": "custom.minWidth",
-                "value": 100
               }
             ]
           }
@@ -3328,10 +3320,6 @@
                       "fixedColor": "blue",
                       "mode": "fixed"
                     }
-                  },
-                  {
-                    "id": "custom.minWidth",
-                    "value": 100
                   }
                 ]
               }
@@ -3452,10 +3440,6 @@
                       "fixedColor": "blue",
                       "mode": "fixed"
                     }
-                  },
-                  {
-                    "id": "custom.minWidth",
-                    "value": 100
                   }
                 ]
               }
@@ -3576,10 +3560,6 @@
                       "fixedColor": "blue",
                       "mode": "fixed"
                     }
-                  },
-                  {
-                    "id": "custom.minWidth",
-                    "value": 100
                   }
                 ]
               }
@@ -4105,10 +4085,6 @@
                       "fixedColor": "blue",
                       "mode": "fixed"
                     }
-                  },
-                  {
-                    "id": "custom.minWidth",
-                    "value": 100
                   }
                 ]
               }
@@ -4768,10 +4744,6 @@
                       "fixedColor": "blue",
                       "mode": "fixed"
                     }
-                  },
-                  {
-                    "id": "custom.minWidth",
-                    "value": 100
                   }
                 ]
               }
@@ -5565,10 +5537,6 @@
                       "fixedColor": "blue",
                       "mode": "fixed"
                     }
-                  },
-                  {
-                    "id": "custom.minWidth",
-                    "value": 100
                   },
                   {
                     "id": "unit",
@@ -8458,10 +8426,6 @@
                       "fixedColor": "blue",
                       "mode": "fixed"
                     }
-                  },
-                  {
-                    "id": "custom.minWidth",
-                    "value": 100
                   },
                   {
                     "id": "unit",

@@ -302,25 +302,41 @@ type tablePanel struct {
 	Panels []tablePanel `json:"panels"`
 }
 
-// needs is the least width of a table's columns: a fixed one keeps its width, the others shrink to their minimum.
-func (p *tablePanel) needs() (columns int, width float64) {
+// takes is how wide Grafana 13 draws the columns: a fixed one as set, the others an equal share or their minimum.
+func (p *tablePanel) takes(available float64) (columns int, width float64) {
 	const grafanaMin = 150
-	least := map[string]float64{}
+	fixed, least := map[string]float64{}, map[string]float64{}
 	for _, tr := range p.Transformations {
 		for _, header := range tr.Options.Headers {
 			least[header] = cmp.Or(p.FieldConfig.Defaults.Custom.MinWidth, grafanaMin)
 		}
 	}
 	for _, o := range p.FieldConfig.Overrides {
+		header := o.Matcher.Options
 		for _, prop := range o.Properties {
 			w, ok := prop.Value.(float64)
-			if _, shown := least[o.Matcher.Options]; shown && ok && (prop.ID == "custom.width" || prop.ID == "custom.minWidth") {
-				least[o.Matcher.Options] = w
+			if _, shown := least[header]; !shown || !ok {
+				continue
+			}
+			switch prop.ID {
+			case "custom.width":
+				fixed[header] = w
+			case "custom.minWidth":
+				least[header] = w
 			}
 		}
 	}
-	for _, w := range least {
-		width += w
+	rest := available
+	for _, w := range fixed {
+		rest -= w
+	}
+	share := rest / float64(len(least)-len(fixed))
+	for header, w := range least {
+		if f, ok := fixed[header]; ok {
+			width += f
+		} else {
+			width += max(w, share)
+		}
 	}
 	return len(least), width
 }
@@ -330,7 +346,7 @@ func TestTablesFitALaptop(t *testing.T) {
 	const (
 		laptop = 1000.0 // the dashboard's width in a 1440px window with Grafana's menu open
 		gap    = 8.0    // between two of the grid's 24 columns
-		frame  = 17.0   // a panel's border and padding
+		frame  = 27.0   // a panel's border, padding and vertical scroll bar
 	)
 	raw, err := os.ReadFile("dashboard.json")
 	if err != nil {
@@ -350,10 +366,10 @@ func TestTablesFitALaptop(t *testing.T) {
 				continue
 			}
 			tables++
-			columns, needs := p.needs()
-			fits := (laptop-23*gap)/24*p.GridPos.W + (p.GridPos.W-1)*gap - frame
-			if columns < 2 || needs > fits {
-				t.Errorf("%s: %d columns need %.0fpx, the panel has %.0fpx", p.Title, columns, needs, fits)
+			available := (laptop-23*gap)/24*p.GridPos.W + (p.GridPos.W-1)*gap - frame
+			columns, takes := p.takes(available)
+			if columns < 2 || takes > available+0.5 {
+				t.Errorf("%s: %d columns take %.0fpx, the panel has %.0fpx", p.Title, columns, takes, available)
 			}
 		}
 	}
