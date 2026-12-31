@@ -1,5 +1,5 @@
 <h1 align="center">
-  <picture><img src="docs/images/logo.svg" alt="" width="96"></picture><br>
+  <picture><img src="https://moond4rk.com/icons/immich-exporter/logo.svg" alt="" width="96"></picture><br>
   immich-exporter
 </h1>
 
